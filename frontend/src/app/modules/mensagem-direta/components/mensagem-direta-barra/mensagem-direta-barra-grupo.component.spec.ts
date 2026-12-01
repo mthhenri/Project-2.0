@@ -51,7 +51,7 @@ describe('MensagemDiretaBarraComponent — grupos', () => {
 
     it('o grupo aberto fica marcado e clicar nele não faz nada; clicar no outro grupo o abre', async () => {
         estado.grupoEstado.grupos.update((lista) => [...lista, grupo(8, 'Front', 0)]);
-        estado.grupoEstado.grupoAberto.set({ grupoId: 7, conversaId: 'G7', mensagens: [], proximoCursor: null, carregando: false, carregandoMais: false, erro: false });
+        estado.grupoEstado.grupoAberto.set({ grupoId: 7, conversaId: 'G7', mensagens: [], proximoCursor: null, carregando: false, carregandoMais: false, erro: false, leituras: [] });
         await tela.atualizar();
         const ativas = bolinhas().filter((botao) => botao.classList.contains('barra-direta__bolinha--ativa'));
         expect(ativas.map((botao) => botao.getAttribute('aria-label'))).toEqual(['Time do backend, 4 não lidas']);

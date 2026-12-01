@@ -332,6 +332,25 @@ testarComBanco('leitura e silêncio: as não lidas descem ao ler, a leitura nunc
     await recusaCom(service.alterarSilencio({ grupoId: grupo.grupoId, silenciada: true }, como(carla)), UnauthorizedAccessException);
 });
 
+testarComBanco('listarMensagens: traz até onde cada membro atual leu, para o "Vista por"; quem saiu não aparece (task 500)', async (conexao) => {
+    const { service } = montar(conexao);
+    const { ana, bruno, carla } = await trio(conexao);
+    const grupo = (await service.criarGrupo({ nome: 'Vistas', membroUsuarioIds: [bruno.id, carla.id] }, como(ana))).dados!.grupo;
+    await service.enviarMensagem({ grupoId: grupo.grupoId, mensagemId: randomUUID(), texto: 'olá' } as never, como(ana));
+    const ultima = (await service.listarMensagens({ grupoId: grupo.grupoId } as never, como(ana))).dados!.mensagens[0];
+
+    assert.deepEqual((await service.listarMensagens({ grupoId: grupo.grupoId } as never, como(ana))).dados!.leituras, [], 'ninguém leu ainda');
+    await service.alterarLeitura({ grupoId: grupo.grupoId, lidaAteData: new Date(ultima.createdDate).toISOString() }, como(bruno));
+    await service.alterarLeitura({ grupoId: grupo.grupoId, lidaAteData: new Date(ultima.createdDate).toISOString() }, como(carla));
+    await service.sairDoGrupo(grupo.grupoId, como(carla));
+
+    const leituras = (await service.listarMensagens({ grupoId: grupo.grupoId } as never, como(ana))).dados!.leituras;
+    assert.deepEqual(
+        leituras.map((leitura) => ({ usuarioId: leitura.usuarioId, lidaAteData: new Date(leitura.lidaAteData).getTime() })),
+        [{ usuarioId: bruno.id, lidaAteData: new Date(ultima.createdDate).getTime() }],
+    );
+});
+
 testarComBanco('avisarDigitacao: avisa os outros membros e nunca quem digita', async (conexao) => {
     const { service, eventos } = montar(conexao);
     const { ana, bruno, carla } = await trio(conexao);

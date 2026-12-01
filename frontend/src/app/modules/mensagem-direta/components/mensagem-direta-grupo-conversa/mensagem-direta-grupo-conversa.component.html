@@ -7,6 +7,11 @@
         (onHide)="mensagemDoMenu.set(null)"
     />
     <p-menu #menuDoGrupo [model]="itensDoGrupo()" [popup]="true" appendTo="body" />
+    <app-mensagem-direta-grupo-visualizacao
+        #painelDeVisualizacao
+        [membros]="membros()"
+        [leituras]="conversa.leituras"
+    />
     <div class="conversa-direta conversa-direta--grupo">
         <div class="conversa-direta__cabecalho" data-popup-arrasto>
             <p-button
@@ -333,6 +338,38 @@
                                                             >
                                                         }
                                                         @if (
+                                                            mensagem.mensagemId ===
+                                                                ultimaDePessoaId() &&
+                                                                vistaDaUltima();
+                                                            as vista
+                                                        ) {
+                                                            <button
+                                                                type="button"
+                                                                class="conversa-direta__vista"
+                                                                [class.conversa-direta__lida]="
+                                                                    vista.todos
+                                                                "
+                                                                [attr.aria-label]="vista.texto"
+                                                                [pTooltip]="vista.texto"
+                                                                tooltipPosition="top"
+                                                                aria-haspopup="dialog"
+                                                                (click)="
+                                                                    abrirVisualizacao(
+                                                                        $event,
+                                                                        mensagem
+                                                                    )
+                                                                "
+                                                            >
+                                                                <i
+                                                                    class="pi pi-check"
+                                                                    aria-hidden="true"
+                                                                ></i
+                                                                ><i
+                                                                    class="pi pi-check conversa-direta__lida-segundo"
+                                                                    aria-hidden="true"
+                                                                ></i>
+                                                            </button>
+                                                        } @else if (
                                                             minha &&
                                                             mensagem.mensagemId === ultimaMinhaId()
                                                         ) {

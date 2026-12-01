@@ -67,7 +67,7 @@ describe('MensagemDiretaGrupoConversaComponent — editar, reagir e @IA', () => 
     const barra = () => tela.elemento.querySelector('.compositor-direto__resposta[aria-label="Edição em preparo"]');
     const abrir = async (mensagens: MensagemNaConversa[], dadosDoGrupo: Partial<GrupoNaLista> = {}) => {
         estado.grupoEstado.grupos.set([grupo(dadosDoGrupo)]);
-        estado.grupoEstado.grupoAberto.set({ grupoId: 7, conversaId: 'G7', mensagens, proximoCursor: null, carregando: false, carregandoMais: false, erro: false });
+        estado.grupoEstado.grupoAberto.set({ grupoId: 7, conversaId: 'G7', mensagens, proximoCursor: null, carregando: false, carregandoMais: false, erro: false, leituras: [] });
         await redesenhar();
     };
 
@@ -90,11 +90,11 @@ describe('MensagemDiretaGrupoConversaComponent — editar, reagir e @IA', () => 
 
     it('oferece Editar só na mensagem própria, dentro de 1 hora; a da outra pessoa e a vencida não têm a opção', async () => {
         await abrirMenuDaMensagem(DA_CAMILA_ID);
-        expect(itensDoMenu()).toEqual(['Responder', 'Reagir', 'Copiar texto', 'Fixar mensagem']);
+        expect(itensDoMenu()).toEqual(['Responder', 'Reagir', 'Copiar texto', 'Visto por', 'Fixar mensagem']);
         document.body.click();
         await redesenhar();
         await abrirMenuDaMensagem(MINHA_ID);
-        expect(itensDoMenu()).toEqual(['Responder', 'Reagir', 'Editar', 'Copiar texto', 'Fixar mensagem']);
+        expect(itensDoMenu()).toEqual(['Responder', 'Reagir', 'Editar', 'Copiar texto', 'Visto por', 'Fixar mensagem']);
         document.body.click();
         await redesenhar();
 

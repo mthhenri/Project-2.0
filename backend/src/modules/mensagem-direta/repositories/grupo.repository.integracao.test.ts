@@ -145,6 +145,20 @@ testarComBanco('alterarSilencio antes de ler cria o marcador sem data; um marcad
     assert.equal(await leitura(conexao).recuperarMarcador({ grupoId: grupo.grupoId, usuarioId: bruno.id }), null, 'o marcador de uma pessoa não aparece na outra');
 });
 
+testarComBanco('listarLeiturasDoGrupo: só quem já leu, com a data gravada; quem só silenciou e o outro grupo ficam de fora (task 500)', async (conexao) => {
+    const { ana, bruno, grupo } = await criarGrupoDeDuas(conexao);
+    const outro = await criarGrupoDeDuas(conexao);
+    await leitura(conexao).alterarLeitura({ grupoId: grupo.grupoId, usuarioId: ana.id, lidaAteData: new Date('2026-11-02T14:00:00.000Z') });
+    await leitura(conexao).alterarSilencio({ grupoId: grupo.grupoId, usuarioId: bruno.id, silenciada: true });
+    await leitura(conexao).alterarLeitura({ grupoId: outro.grupo.grupoId, usuarioId: outro.ana.id, lidaAteData: new Date('2026-11-03T14:00:00.000Z') });
+
+    const leituras = await leitura(conexao).listarLeiturasDoGrupo({ grupoId: grupo.grupoId });
+    assert.deepEqual(
+        leituras.map((item) => ({ usuarioId: item.usuarioId, lidaAteData: new Date(item.lidaAteData).toISOString() })),
+        [{ usuarioId: ana.id, lidaAteData: '2026-11-02T14:00:00.000Z' }],
+    );
+});
+
 // --- canais (task 248) -------------------------------------------------------
 
 async function criarCanais(conexao: ConexaoTeste) {

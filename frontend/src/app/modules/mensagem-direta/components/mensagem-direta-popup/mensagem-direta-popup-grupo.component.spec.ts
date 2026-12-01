@@ -292,6 +292,23 @@ describe('MensagemDiretaPopupComponent — grupos', () => {
         expect(texto()).toContain('depois do sincronizar');
     });
 
+    it('"Vista por" (task 500): as leituras vêm na página do grupo e o evento LEITURA do grupo as avança sem reler', async () => {
+        await montar();
+        void estado.abrirGrupo(7);
+        await tela.atualizar();
+        const minha = mensagemDoGrupo('m3', 'Subi a correção', 1, '2026-10-21T14:10:00.000Z');
+        responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/grupo/7/mensagens'), {
+            grupoId: 7, mensagens: [minha], proximoCursor: null, leituras: [{ usuarioId: 9, lidaAteData: '2026-10-21T14:10:00.000Z' }],
+        });
+        await tela.atualizar();
+        expect(tela.elemento.querySelector('.conversa-direta__vista')?.getAttribute('aria-label')).toBe('Vista por 1 de 2');
+
+        eventos.ouvintes!.aoEvento({ tipo: 'LEITURA', conversaId: 'G7', usuarioId: 12, lidaAteDate: '2026-10-21T14:10:00.000Z' } as never);
+        await tela.atualizar();
+        expect(tela.elemento.querySelector('.conversa-direta__vista')?.getAttribute('aria-label')).toBe('Vista por todos');
+        expect(tela.http.match((requisicao) => requisicao.url.endsWith('/grupo/7/mensagens')).length, 'o evento não relê a conversa').toBe(0);
+    });
+
     // --- fixadas e busca no grupo (task 250) ---------------------------------------------------
 
     const fixadaDoServidor = (mensagemId: string, texto: string, autor = 9) => ({ mensagem: mensagemDoGrupo(mensagemId, texto, autor), fixadaPorUsuarioId: 1, fixadaDate: '2026-10-22T10:00:00.000Z' });

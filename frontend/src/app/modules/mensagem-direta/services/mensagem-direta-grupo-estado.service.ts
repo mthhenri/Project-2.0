@@ -4,8 +4,10 @@ import { AutorMensagemDiretaEnum, GrupoResumoDto, MensagemDiretaResumoDto, Reaca
 import { UsuarioSessaoService } from '../../../core/services/usuario-sessao.service';
 import {
     GrupoNaLista,
+    LeituraNoGrupo,
     MembroNoGrupo,
     aplicarMensagemNosGrupos,
+    mesclarLeiturasDoGrupo,
     normalizarGrupo,
     totalNaoLidasDosGrupos,
     zerarNaoLidasDoGrupo,
@@ -31,6 +33,8 @@ export interface GrupoAberto {
     carregando: boolean;
     carregandoMais: boolean;
     erro: boolean;
+    /** Até onde cada membro leu (task 500): é daqui que sai o "Vista por". Só avança (servidor e evento `LEITURA`). */
+    leituras: LeituraNoGrupo[];
 }
 
 /** Uma mensagem fixada do grupo aberto, já com a mensagem como a conversa a mostra. */
@@ -169,6 +173,7 @@ export class MensagemDiretaGrupoEstadoService {
             carregando: true,
             carregandoMais: false,
             erro: false,
+            leituras: atual?.grupoId === grupoId ? atual.leituras : [],
         });
         await this.carregarGrupoAberto();
     }
@@ -200,6 +205,7 @@ export class MensagemDiretaGrupoEstadoService {
                 ),
                 proximoCursor: pagina.proximoCursor,
                 carregando: false,
+                leituras: mesclarLeiturasDoGrupo(atual.leituras, pagina.leituras ?? []),
             }));
             void this.carregarFixadas(aberto.grupoId);
         } catch {
@@ -256,6 +262,7 @@ export class MensagemDiretaGrupoEstadoService {
                 mensagens: mesclarMensagens(atual.mensagens, pagina.mensagens.map((mensagem) => normalizarMensagem(mensagem))),
                 proximoCursor: pagina.proximoCursor,
                 carregandoMais: false,
+                leituras: mesclarLeiturasDoGrupo(atual.leituras, pagina.leituras ?? []),
             }));
         } catch {
             this.atualizarGrupoAberto(aberto.grupoId, { carregandoMais: false });
@@ -263,8 +270,8 @@ export class MensagemDiretaGrupoEstadoService {
     }
 
     /**
-   * Marca o grupo aberto como lido até a mensagem mais nova de outra pessoa, se está à vista e ainda há o que marcar. Não há "Lida" por pessoa no grupo
-   * (decisão do autor): a marcação só zera as não lidas de quem lê.
+   * Marca o grupo aberto como lido até a mensagem mais nova de outra pessoa, se está à vista e ainda há o que marcar. A marcação zera as não lidas de quem lê
+   * e, pelo evento `LEITURA`, mostra aos outros membros que ele visualizou (task 500).
    */
     async marcarComoLida(aVista: boolean): Promise<void> {
         const aberto = this.grupoAberto();
@@ -385,6 +392,13 @@ export class MensagemDiretaGrupoEstadoService {
     }
 
     /** A lista completa de reações da mensagem (resposta do meu PUT ou evento `REACAO`); não avisa, não conta como não lida e não mexe na ordem. */
+    /** Um membro leu o grupo (evento `LEITURA`, task 500): avança a leitura dele no grupo aberto, para o "Vista por" mudar sem reler. */
+    aplicarLeitura(conversaId: string, usuarioId: number, lidaAteData: Date): void {
+        const aberto = this.grupoAberto();
+        if (!aberto || aberto.conversaId !== conversaId) return;
+        this.atualizarGrupoAberto(aberto.grupoId, (atual) => ({ leituras: mesclarLeiturasDoGrupo(atual.leituras, [{ usuarioId, lidaAteData }]) }));
+    }
+
     aplicarReacoes(conversaId: string, mensagemId: string, reacoes: ReacaoMensagemDiretaDto[]): void {
         const aberto = this.grupoAberto();
         if (!aberto || aberto.conversaId !== conversaId) return;

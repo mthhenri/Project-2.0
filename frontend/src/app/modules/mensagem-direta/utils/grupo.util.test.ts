@@ -8,10 +8,12 @@ import {
     coresDosMembros,
     filtrarGruposPorNome,
     grupoIdDaConversa,
+    mesclarLeiturasDoGrupo,
     montarItensDaLista,
     nomeDoAutorNoGrupo,
     normalizarGrupo,
     pessoasParaAdicionar,
+    rotuloDaVisualizacao,
     rotuloDosMembros,
     totalNaoLidasDosGrupos,
     zerarNaoLidasDoGrupo,
@@ -186,5 +188,26 @@ describe('filtrarGruposPorNome', () => {
 
     it('sem busca devolve todos', () => {
         expect(filtrarGruposPorNome(grupos, '  ')).toEqual(grupos);
+    });
+});
+
+describe('"Vista por" do grupo (task 500)', () => {
+    it('mesclarLeiturasDoGrupo: por pessoa vale a leitura mais nova; a resposta atrasada não recua', () => {
+        const atuais = [{ usuarioId: 9, lidaAteData: new Date('2026-10-26T14:00:00Z') }];
+        const mescladas = mesclarLeiturasDoGrupo(atuais, [
+            { usuarioId: 9, lidaAteData: new Date('2026-10-26T13:00:00Z') },
+            { usuarioId: 12, lidaAteData: '2026-10-26T15:00:00Z' as unknown as Date },
+        ]);
+        expect(mescladas).toEqual([
+            { usuarioId: 9, lidaAteData: new Date('2026-10-26T14:00:00Z') },
+            { usuarioId: 12, lidaAteData: new Date('2026-10-26T15:00:00Z') },
+        ]);
+    });
+
+    it('rotuloDaVisualizacao: ninguém (fica o "Enviada"), parte e todos', () => {
+        expect(rotuloDaVisualizacao({ visualizaram: [], pendentes: [9, 12] })).toBeNull();
+        expect(rotuloDaVisualizacao({ visualizaram: [], pendentes: [] })).toBeNull();
+        expect(rotuloDaVisualizacao({ visualizaram: [9], pendentes: [12, 15] })).toEqual({ texto: 'Vista por 1 de 3', todos: false });
+        expect(rotuloDaVisualizacao({ visualizaram: [9, 12], pendentes: [] })).toEqual({ texto: 'Vista por todos', todos: true });
     });
 });

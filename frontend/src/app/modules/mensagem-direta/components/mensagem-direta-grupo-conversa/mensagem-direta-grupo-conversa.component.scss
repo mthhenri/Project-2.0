@@ -28,4 +28,33 @@
             font-weight: 600;
         }
     }
+
+    // O "Vista por" da mensagem mais nova (task 500): só os dois checks, cinza (no tom do rodapé) enquanto nem todos viram e na cor do "Lida"
+    // quando todos viram; o texto fica no tooltip e no `aria-label`. Abre o painel de quem visualizou.
+    &__vista {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.125rem;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        padding: 0;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+
+        i {
+            font-size: 0.625rem;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--p-primary-color);
+            outline-offset: 1px;
+        }
+
+        // "Vista por todos" na cor do "Lida" da conversa um a um (o `color: inherit` acima venceria o `__lida`).
+        &.conversa-direta__lida {
+            color: var(--p-primary-color);
+        }
+    }
 }

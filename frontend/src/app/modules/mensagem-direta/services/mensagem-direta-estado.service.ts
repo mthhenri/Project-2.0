@@ -749,6 +749,10 @@ export class MensagemDiretaEstadoService {
                 break;
             }
             case 'LEITURA': {
+                if (grupoIdDaConversa(evento.conversaId) !== null) {
+                    this.grupoEstado.aplicarLeitura(evento.conversaId, evento.usuarioId, new Date(evento.lidaAteDate));
+                    break;
+                }
                 const aberta = this.conversaAberta();
                 if (aberta && aberta.conversaId === evento.conversaId && evento.usuarioId === aberta.usuarioId) {
                     const ate = new Date(evento.lidaAteDate);

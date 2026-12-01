@@ -28,6 +28,8 @@ export * from './GrupoMembroAdicionadoDto';
 export * from './GrupoSaidoDto';
 export * from './GrupoMensagemListadasDto';
 export * from './GrupoLeituraAlteradaDto';
+export * from './GrupoLeituraResumoDto';
+export * from './GrupoLeituraListarDto';
 export * from './GrupoSilencioAlteradoDto';
 export * from './GrupoSupervisaoResumoDto';
 export * from './GrupoSupervisaoListadosDto';

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { AutorMensagemDiretaEnum, CitacaoMensagemDto, COMANDO_DE_RESUMO, EstadoIaEnum, ReferenciaMensagemDiretaEnum, TipoUsuarioEnum, chamadaDaIa, grupoEhCanal, pedidoPendenteDaIa, podeEditarMensagemDireta, trechoDaMensagemDireta } from '@project20/shared';
+import { AutorMensagemDiretaEnum, CitacaoMensagemDto, COMANDO_DE_RESUMO, EstadoIaEnum, ReferenciaMensagemDiretaEnum, TipoUsuarioEnum, chamadaDaIa, grupoEhCanal, listarQuemVisualizouAMensagem, pedidoPendenteDaIa, podeEditarMensagemDireta, trechoDaMensagemDireta } from '@project20/shared';
 import { MenuItem, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ContextMenu } from 'primeng/contextmenu';
@@ -15,11 +15,12 @@ import { MensagemDiretaEstadoService } from '../../services/mensagem-direta-esta
 import { MensagemDiretaReferenciaService } from '../../services/mensagem-direta-referencia.service';
 import { EnvioDoCompositor } from '../../services/mensagem-direta-estado.service';
 import { EdicaoEmPreparo } from '../../utils/compositor.util';
-import { coresDosMembros, nomeDoAutorNoGrupo, rotuloDosMembros } from '../../utils/grupo.util';
+import { coresDosMembros, nomeDoAutorNoGrupo, rotuloDaVisualizacao, rotuloDosMembros } from '../../utils/grupo.util';
 import { DESTAQUES_DA_IA, CORES_DOS_DESTAQUES_DA_IA, ICONES_DOS_DESTAQUES_DA_IA, agruparPorDia, formatarHora, marcarEmendas, MensagemNaConversa } from '../../utils/mensagem-direta.util';
 import { MensagemDiretaGrupoBuscaComponent } from '../mensagem-direta-grupo-busca/mensagem-direta-grupo-busca.component';
 import { MensagemDiretaGrupoFixadasComponent } from '../mensagem-direta-grupo-fixadas/mensagem-direta-grupo-fixadas.component';
 import { MensagemDiretaGrupoResumoComponent } from '../mensagem-direta-grupo-resumo/mensagem-direta-grupo-resumo.component';
+import { MensagemDiretaGrupoVisualizacaoComponent } from '../mensagem-direta-grupo-visualizacao/mensagem-direta-grupo-visualizacao.component';
 import { MensagemDiretaCompositorComponent } from '../mensagem-direta-compositor/mensagem-direta-compositor.component';
 import { MensagemDiretaEmojiSeletorComponent } from '../mensagem-direta-emoji-seletor/mensagem-direta-emoji-seletor.component';
 import { MensagemDiretaIaRespostaComponent } from '../mensagem-direta-ia-resposta/mensagem-direta-ia-resposta.component';
@@ -43,14 +44,14 @@ const INTERVALO_DO_RELOGIO_DA_IA_MS = 30_000;
 
 /**
  * A conversa de um grupo no popup (task 247). Parte da conversa um a um (mesmos balões, compositor, citação e rolagem), com o que é de grupo: o nome de quem
- * escreveu em cada sequência, o avatar e o número de membros no cabeçalho, o menu do grupo (membros, silêncio, sair), `@todos` e nenhum indicador de leitura por
- * pessoa. Editar, reagir e o `@IA` (task 326) funcionam como na conversa um a um. Fica em componente próprio, e não como ramo do componente da conversa um a um, para esse não ganhar mais
+ * escreveu em cada sequência, o avatar e o número de membros no cabeçalho, o menu do grupo (membros, silêncio, sair), `@todos` e o "Vista por" (task 500)
+ * no lugar do "Lida". Editar, reagir e o `@IA` (task 326) funcionam como na conversa um a um. Fica em componente próprio, e não como ramo do componente da conversa um a um, para esse não ganhar mais
  * responsabilidade; os estilos são os da conversa (`styleUrls`), para os dois parecerem o mesmo chat.
  */
 @Component({
     selector: 'app-mensagem-direta-grupo-conversa',
     standalone: true,
-    imports: [ButtonModule, ContextMenu, Menu, SkeletonModule, TooltipModule, MarkdownVisualizadorComponent, AvatarGrupoComponent, MensagemDiretaReacoesComponent, MensagemDiretaEmojiSeletorComponent, MensagemDiretaIaRespostaComponent, MensagemDiretaGrupoBuscaComponent, MensagemDiretaGrupoFixadasComponent, MensagemDiretaGrupoResumoComponent, MensagemDiretaCompositorComponent, MensagemDiretaReferenciaCartaoComponent],
+    imports: [ButtonModule, ContextMenu, Menu, SkeletonModule, TooltipModule, MarkdownVisualizadorComponent, AvatarGrupoComponent, MensagemDiretaReacoesComponent, MensagemDiretaEmojiSeletorComponent, MensagemDiretaIaRespostaComponent, MensagemDiretaGrupoBuscaComponent, MensagemDiretaGrupoFixadasComponent, MensagemDiretaGrupoResumoComponent, MensagemDiretaGrupoVisualizacaoComponent, MensagemDiretaCompositorComponent, MensagemDiretaReferenciaCartaoComponent],
     templateUrl: './mensagem-direta-grupo-conversa.component.html',
     styleUrls: ['../mensagem-direta-conversa/mensagem-direta-conversa.component.scss', './mensagem-direta-grupo-conversa.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,6 +65,7 @@ export class MensagemDiretaGrupoConversaComponent {
     private readonly messageService = inject(MessageService);
     private readonly rolagem = viewChild<ElementRef<HTMLElement>>('rolagem');
     private readonly menuAcoes = viewChild<ContextMenu>('menuAcoes');
+    private readonly painelDeVisualizacao = viewChild<MensagemDiretaGrupoVisualizacaoComponent>('painelDeVisualizacao');
     protected readonly itensMenu = signal<MenuItem[]>([]);
     protected readonly mensagemDoMenu = signal<string | null>(null);
 
@@ -116,6 +118,19 @@ export class MensagemDiretaGrupoConversaComponent {
         const meuId = this.meuId();
         if (!aberto || meuId === undefined) return null;
         return [...aberto.mensagens].reverse().find((mensagem) => mensagem.autorUsuarioId === meuId && mensagem.situacao === 'ENVIADA')?.mensagemId ?? null;
+    });
+    /** A mensagem de pessoa mais nova da conversa (de qualquer membro): é nela que aparece o "Vista por" (task 500), como o "Lida" do um a um. */
+    protected readonly ultimaDePessoaId = computed(() => {
+        const aberto = this.aberto();
+        if (!aberto || this.lendoPorTipo()) return null;
+        return [...aberto.mensagens].reverse().find((mensagem) => mensagem.autor === AutorMensagemDiretaEnum.USUARIO && mensagem.situacao === 'ENVIADA')?.mensagemId ?? null;
+    });
+    /** O "Vista por N de M" / "Vista por todos" da mensagem mais nova; `null` enquanto ninguém a viu (fica o "Enviada"). */
+    protected readonly vistaDaUltima = computed(() => {
+        const aberto = this.aberto();
+        const mensagem = aberto?.mensagens.find((item) => item.mensagemId === this.ultimaDePessoaId());
+        if (!aberto || !mensagem) return null;
+        return rotuloDaVisualizacao(listarQuemVisualizouAMensagem({ mensagem, membros: this.membros(), leituras: aberto.leituras }));
     });
     /** Só muda quando se abre OUTRO grupo: o compositor foca o campo por ele. */
     protected readonly grupoAbertoId = computed(() => this.aberto()?.grupoId ?? null);
@@ -318,12 +333,17 @@ export class MensagemDiretaGrupoConversaComponent {
             return;
         }
         this.mensagemDoMenu.set(mensagem.mensagemId);
+        const balao = evento.currentTarget as HTMLElement | null;
         this.itensMenu.set([
             { label: 'Responder', icon: 'pi pi-reply', command: () => this.grupoEstado.responder(mensagem) },
             // Reagir, editar e fixar são de membro: quem só lê o canal por tipo não age (task 326).
             ...(this.lendoPorTipo() ? [] : [{ label: 'Reagir', icon: 'pi pi-face-smile', command: () => this.abrirReacao(mensagem.mensagemId) }]),
             ...(this.podeEditar(mensagem) ? [{ label: 'Editar', icon: 'pi pi-pencil', command: () => this.grupoEstado.editar(mensagem) }] : []),
             { label: 'Copiar texto', icon: 'pi pi-copy', command: () => void this.copiar(mensagem.mensagemId, mensagem.texto) },
+            // Quem visualizou é dos membros (task 500): a leitura de quem supervisiona não é registrada e ele não a vê.
+            ...(this.lendoPorTipo()
+                ? []
+                : [{ label: 'Visto por', icon: 'pi pi-eye', command: (acao: { originalEvent?: Event }) => this.abrirVisualizacao(acao.originalEvent ?? new Event('click'), mensagem, balao ?? undefined) }]),
             // Fixar é de membro: quem só lê o canal por tipo não fixa (task 250).
             ...(this.lendoPorTipo()
                 ? []
@@ -470,7 +490,12 @@ export class MensagemDiretaGrupoConversaComponent {
 
     /** O rodapé (horário e estado) só aparece na última mensagem da sequência, salvo quando carrega um estado que não pode sumir. */
     protected rodapeCompacto(mensagem: MensagemNaConversa): boolean {
-        return !!this.emendas().get(mensagem.mensagemId)?.comProxima && mensagem.situacao === 'ENVIADA' && mensagem.mensagemId !== this.ultimaMinhaId();
+        return !!this.emendas().get(mensagem.mensagemId)?.comProxima && mensagem.situacao === 'ENVIADA' && mensagem.mensagemId !== this.ultimaMinhaId() && mensagem.mensagemId !== this.ultimaDePessoaId();
+    }
+
+    /** Abre o painel "Visto por" da mensagem (task 500), pelo rodapé da mais nova ou pelo menu de qualquer uma. */
+    protected abrirVisualizacao(evento: Event, mensagem: MensagemNaConversa, alvo?: HTMLElement): void {
+        this.painelDeVisualizacao()?.abrir(evento, mensagem, alvo);
     }
 
     protected aoDigitar(): void {
