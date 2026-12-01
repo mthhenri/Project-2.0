@@ -397,18 +397,29 @@ export class GrupoService {
     }
 
     async listarMensagens(dto: GrupoMensagemListarDto, usuarioAtivo: JwtPayload): Promise<StandardResponse<GrupoMensagemListadasDto>> {
-        const { grupo, leitorPorTipo } = await this.exigirAcessoDeLeitura(dto.grupoId, usuarioAtivo);
+        const { grupo, membrosIds, leitorPorTipo } = await this.exigirAcessoDeLeitura(dto.grupoId, usuarioAtivo);
         // Quem lê o canal sem ser membro lê pela supervisão: a abertura é auditada e os membros são avisados, no máximo uma vez por dia.
         if (leitorPorTipo) {
             const lido = (await this.supervisaoService.lerGrupoSupervisionado({ grupoId: grupo.grupoId, cursor: dto.cursor, limite: dto.limite }, usuarioAtivo)).dados!;
-            return { sucesso: true, dados: { grupoId: grupo.grupoId, mensagens: lido.mensagens, proximoCursor: lido.proximoCursor }, mensagem: 'Conversa do canal recuperada com sucesso' };
+            // A leitura de quem supervisiona não é registrada (`alterarLeitura`), e ele não vê o "Vista por" dos membros.
+            return { sucesso: true, dados: { grupoId: grupo.grupoId, mensagens: lido.mensagens, proximoCursor: lido.proximoCursor, leituras: [] }, mensagem: 'Conversa do canal recuperada com sucesso' };
         }
-        const pagina = await this.armazenamento.listarConversa({
-            conversaId: montarConversaGrupoId(grupo.grupoId),
-            cursor: dto.cursor,
-            limite: dto.limite ?? LIMITE_PADRAO_DA_CONVERSA_DIRETA,
-        });
-        return { sucesso: true, dados: { grupoId: grupo.grupoId, mensagens: await juntarReacoesNasMensagens(this.reacaoRepositorio, pagina.mensagens), proximoCursor: pagina.proximoCursor }, mensagem: 'Conversa do grupo recuperada com sucesso' };
+        const [pagina, leiturasGravadas] = await Promise.all([
+            this.armazenamento.listarConversa({
+                conversaId: montarConversaGrupoId(grupo.grupoId),
+                cursor: dto.cursor,
+                limite: dto.limite ?? LIMITE_PADRAO_DA_CONVERSA_DIRETA,
+            }),
+            this.leituraRepositorio.listarLeiturasDoGrupo({ grupoId: grupo.grupoId }),
+        ]);
+        // O "Vista por" (task 500) conta só os membros de agora: a leitura de quem saiu do grupo fica gravada, mas não aparece.
+        const membrosAtuais = new Set(membrosIds);
+        const leituras = leiturasGravadas.filter((leitura) => membrosAtuais.has(leitura.usuarioId));
+        return {
+            sucesso: true,
+            dados: { grupoId: grupo.grupoId, mensagens: await juntarReacoesNasMensagens(this.reacaoRepositorio, pagina.mensagens), proximoCursor: pagina.proximoCursor, leituras },
+            mensagem: 'Conversa do grupo recuperada com sucesso',
+        };
     }
 
     // ---------------------------------------------------------------------------

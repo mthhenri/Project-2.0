@@ -12,6 +12,26 @@
 
 ---
 
+## 2026-12-01 — Task 500: "Vista por" no grupo e no canal do chat
+
+O autor pediu para o chat em grupo mostrar quem já visualizou a mensagem; a spec 247 tinha decidido o contrário ("Lida" não se aplica ao
+grupo). Decisões do autor nesta conversa: o dado vem como **campo** da listagem do grupo, **qualquer membro** vê, o rodapé mostra
+"Vista por N de M" / "Vista por todos" com a lista num painel, e vale para **grupos livres e canais**. Sem migration: `grupo_leitura.lida_ate_data`
+já guardava até onde cada um leu e o evento `LEITURA` já ia a todos os membros.
+
+- `shared`: `GrupoMensagemListadasDto.leituras` (`GrupoLeituraResumoDto`), `GrupoLeituraListarDto` e a regra `listarQuemVisualizouAMensagem`
+  (contam os membros atuais que já estavam no grupo quando a mensagem foi enviada, menos o autor; mensagem do sistema não tem "Vista por").
+- Backend: `GrupoLeituraRepository.listarLeiturasDoGrupo`; `GrupoService.listarMensagens` junta as leituras dos membros atuais (quem saiu
+  some) e devolve `[]` a quem lê o canal pela supervisão.
+- Frontend: `GrupoAberto.leituras` (só avança: `mesclarLeiturasDoGrupo`), o evento `LEITURA` de grupo agora atualiza a tela; o rodapé da
+  mensagem de pessoa mais nova mostra o indicador e o item "Visto por" do menu abre o painel de qualquer mensagem. O painel é um componente
+  próprio (`mensagem-direta-grupo-visualizacao`), para a conversa do grupo (~500 linhas) não crescer.
+
+Testes: shared 372/372, backend 1903/1903, integração 552/552, frontend 3014/3014; builds verdes; `lint:tudo` sem erros. Ao vivo, com três
+pessoas: "Enviada" → "Vista por 1 de 2" sem reler → painel → "Vista por todos" → "Visto por" numa mensagem antiga; 5 formatos × 2 temas.
+**Achado só na verificação:** o "Vista por todos" saía cinza (o `color: inherit` do botão vencia a classe do "Lida"); corrigido. Relatório
+em `docs/specs/done/500-chat-grupo-quem-visualizou/verificacao.md`.
+
 
 ## 2026-11-28 — Task 499, ajuste: segredos da produção separados dos do dev
 

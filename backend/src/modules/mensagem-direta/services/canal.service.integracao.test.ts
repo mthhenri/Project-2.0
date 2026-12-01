@@ -279,6 +279,7 @@ testarComBanco('o gestor lê o canal sem ser membro (auditado e avisado, uma vez
 
     const lidas = await service.listarMensagens({ grupoId: canal.grupoId }, como(gestor));
     assert.ok(textos(lidas.dados!.mensagens).includes('Segredo industrial'));
+    assert.deepEqual(lidas.dados!.leituras, [], 'quem lê por supervisão não vê o "Vista por" dos membros (task 500)');
     const conversaDeAna = await service.listarMensagens({ grupoId: canal.grupoId }, como(ana));
     assert.equal(textos(conversaDeAna.dados!.mensagens).filter((texto) => /leu este canal/.test(texto)).length, 1, 'o aviso aos membros sai');
     await service.listarMensagens({ grupoId: canal.grupoId }, como(gestor));

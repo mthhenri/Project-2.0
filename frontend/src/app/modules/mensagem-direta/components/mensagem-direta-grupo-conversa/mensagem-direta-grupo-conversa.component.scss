@@ -28,4 +28,32 @@
             font-weight: 600;
         }
     }
+
+    // O "Vista por" da mensagem mais nova (task 500): parece texto do rodapé, mas abre o painel de quem visualizou.
+    &__vista {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        padding: 0;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+
+        &:hover {
+            text-decoration: underline;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--p-primary-color);
+            outline-offset: 1px;
+        }
+
+        // "Vista por todos" na cor do "Lida" da conversa um a um (o `color: inherit` acima venceria o `__lida`).
+        &.conversa-direta__lida {
+            color: var(--p-primary-color);
+        }
+    }
 }

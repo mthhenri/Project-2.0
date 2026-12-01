@@ -110,7 +110,7 @@ describe('MensagemDiretaAvisosComponent — grupo', () => {
     it('o grupo aberto à vista não avisa o que o usuário já está vendo', async () => {
         estado.aberto.set(true);
         estado.visao.set('GRUPO');
-        estado.grupoEstado.grupoAberto.set({ grupoId: 7, conversaId: 'G7', mensagens: [], proximoCursor: null, carregando: false, carregandoMais: false, erro: false });
+        estado.grupoEstado.grupoAberto.set({ grupoId: 7, conversaId: 'G7', mensagens: [], proximoCursor: null, carregando: false, carregandoMais: false, erro: false, leituras: [] });
         await chegar(9, 'estou vendo');
         expect(cartoes()).toHaveLength(0);
     });

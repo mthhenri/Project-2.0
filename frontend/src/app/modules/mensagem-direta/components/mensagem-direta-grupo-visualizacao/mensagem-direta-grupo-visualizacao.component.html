@@ -1,0 +1,30 @@
+<p-popover #popover appendTo="body">
+    <div class="grupo-visualizacao" role="dialog" aria-label="Quem visualizou a mensagem">
+        <section class="grupo-visualizacao__secao">
+            <span class="grupo-visualizacao__titulo">
+                <i class="pi pi-check grupo-visualizacao__icone" aria-hidden="true"></i>
+                Visualizaram ({{ pessoas().visualizaram.length }})
+            </span>
+            <ul class="grupo-visualizacao__lista">
+                @for (pessoa of pessoas().visualizaram; track pessoa.usuarioId) {
+                    <li class="grupo-visualizacao__pessoa">{{ pessoa.nome }}</li>
+                } @empty {
+                    <li class="grupo-visualizacao__vazio">Ninguém ainda</li>
+                }
+            </ul>
+        </section>
+        @if (pessoas().pendentes.length > 0) {
+            <section class="grupo-visualizacao__secao">
+                <span class="grupo-visualizacao__titulo grupo-visualizacao__titulo--pendente">
+                    <i class="pi pi-clock grupo-visualizacao__icone" aria-hidden="true"></i>
+                    Ainda não visualizaram ({{ pessoas().pendentes.length }})
+                </span>
+                <ul class="grupo-visualizacao__lista">
+                    @for (pessoa of pessoas().pendentes; track pessoa.usuarioId) {
+                        <li class="grupo-visualizacao__pessoa">{{ pessoa.nome }}</li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+</p-popover>

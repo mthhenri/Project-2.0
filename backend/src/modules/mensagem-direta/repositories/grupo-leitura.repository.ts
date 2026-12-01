@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Knex } from 'knex';
-import { GrupoLeituraInternoAlterarDto, GrupoLeituraMarcadorListarDto, GrupoLeituraMarcadorRecuperarDto, GrupoSilencioInternoAlterarDto } from '@project20/shared';
+import { GrupoLeituraInternoAlterarDto, GrupoLeituraListarDto, GrupoLeituraMarcadorListarDto, GrupoLeituraResumoDto, GrupoLeituraMarcadorRecuperarDto, GrupoSilencioInternoAlterarDto } from '@project20/shared';
 import { BaseRepository } from '../../../core/base/base.repository';
 import { DATABASE_CONNECTION } from '../../../core/database/database.provider';
 
@@ -41,6 +41,24 @@ export class GrupoLeituraRepository extends BaseRepository<GrupoMarcadorRegistra
                     AND grupo_leitura.is_deleted = false
             `,
             { usuarioId: dto.usuarioId },
+        );
+    }
+
+    /** Até onde cada pessoa leu o grupo (task 500), para o "Vista por"; só quem já leu alguma coisa. Quem é membro agora, a service decide. */
+    async listarLeiturasDoGrupo(dto: GrupoLeituraListarDto): Promise<GrupoLeituraResumoDto[]> {
+        return this.executarConsulta<GrupoLeituraResumoDto>(
+            `
+                SELECT
+                    grupo_leitura.usuario_id AS "usuarioId",
+                    grupo_leitura.lida_ate_data AS "lidaAteData"
+                FROM
+                    grupo_leitura
+                WHERE
+                    grupo_leitura.grupo_id = :grupoId
+                    AND grupo_leitura.lida_ate_data IS NOT NULL
+                    AND grupo_leitura.is_deleted = false
+            `,
+            { grupoId: dto.grupoId },
         );
     }
 

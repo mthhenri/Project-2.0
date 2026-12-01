@@ -1,4 +1,4 @@
-import { AutorMensagemDiretaEnum, GrupoMembroResumoDto, GrupoResumoDto, LIMITE_MEMBROS_DO_GRUPO, MensagemDiretaResumoDto, lerConversaGrupoId } from '@project20/shared';
+import { AutorMensagemDiretaEnum, GrupoLeituraResumoDto, GrupoMembroResumoDto, GrupoResumoDto, LIMITE_MEMBROS_DO_GRUPO, MensagemDiretaResumoDto, QuemVisualizouAMensagem, lerConversaGrupoId } from '@project20/shared';
 import { ConversaNaLista, MensagemNaConversa } from './mensagem-direta.util';
 
 // Lógica pura dos grupos do chat entre colaboradores (task 247): nada aqui conhece Angular nem a rede.
@@ -32,6 +32,39 @@ export function normalizarGrupo(grupo: GrupoResumoDto): GrupoNaLista {
             }
             : null,
     };
+}
+
+/** Até onde um membro leu o grupo aberto (task 500), com a data já como `Date`. */
+export interface LeituraNoGrupo {
+    usuarioId: number;
+    lidaAteData: Date;
+}
+
+/**
+ * Junta as leituras que chegam (página do servidor ou evento `LEITURA`) às que a tela já tem: por pessoa vale a mais nova, porque a leitura nunca recua
+ * e uma resposta atrasada não pode apagar o que o evento já trouxe.
+ */
+export function mesclarLeiturasDoGrupo(atuais: readonly LeituraNoGrupo[], novas: readonly (GrupoLeituraResumoDto | LeituraNoGrupo)[]): LeituraNoGrupo[] {
+    const porUsuario = new Map(atuais.map((leitura) => [leitura.usuarioId, leitura.lidaAteData]));
+    for (const nova of novas) {
+        const data = new Date(nova.lidaAteData);
+        const atual = porUsuario.get(nova.usuarioId);
+        if (!atual || atual.getTime() < data.getTime()) porUsuario.set(nova.usuarioId, data);
+    }
+    return [...porUsuario].map(([usuarioId, lidaAteData]) => ({ usuarioId, lidaAteData }));
+}
+
+/** O que o rodapé da mensagem mostra no lugar do "Enviada" (task 500); `null` enquanto ninguém visualizou (fica o "Enviada"). */
+export interface RotuloDaVisualizacao {
+    texto: string;
+    todos: boolean;
+}
+
+export function rotuloDaVisualizacao(quem: QuemVisualizouAMensagem): RotuloDaVisualizacao | null {
+    const total = quem.visualizaram.length + quem.pendentes.length;
+    if (quem.visualizaram.length === 0) return null;
+    if (quem.pendentes.length === 0) return { texto: 'Vista por todos', todos: true };
+    return { texto: `Vista por ${quem.visualizaram.length} de ${total}`, todos: false };
 }
 
 /** O id do grupo de um `conversaId` (`G<id>`), ou `null` se a conversa não é de grupo. */
