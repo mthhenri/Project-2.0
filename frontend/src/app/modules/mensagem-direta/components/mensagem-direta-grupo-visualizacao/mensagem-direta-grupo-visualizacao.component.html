@@ -7,7 +7,14 @@
             </span>
             <ul class="grupo-visualizacao__lista">
                 @for (pessoa of pessoas().visualizaram; track pessoa.usuarioId) {
-                    <li class="grupo-visualizacao__pessoa">{{ pessoa.nome }}</li>
+                    <li class="grupo-visualizacao__pessoa">
+                        <app-avatar-usuario
+                            [nome]="pessoa.nome"
+                            [cor]="pessoa.cor"
+                            [pequeno]="true"
+                        />
+                        <span class="grupo-visualizacao__nome">{{ pessoa.nome }}</span>
+                    </li>
                 } @empty {
                     <li class="grupo-visualizacao__vazio">Ninguém ainda</li>
                 }
@@ -21,7 +28,14 @@
                 </span>
                 <ul class="grupo-visualizacao__lista">
                     @for (pessoa of pessoas().pendentes; track pessoa.usuarioId) {
-                        <li class="grupo-visualizacao__pessoa">{{ pessoa.nome }}</li>
+                        <li class="grupo-visualizacao__pessoa">
+                            <app-avatar-usuario
+                                [nome]="pessoa.nome"
+                                [cor]="pessoa.cor"
+                                [pequeno]="true"
+                            />
+                            <span class="grupo-visualizacao__nome">{{ pessoa.nome }}</span>
+                        </li>
                     }
                 </ul>
             </section>

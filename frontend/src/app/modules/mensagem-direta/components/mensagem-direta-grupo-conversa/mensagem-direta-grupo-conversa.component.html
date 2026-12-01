@@ -349,6 +349,9 @@
                                                                 [class.conversa-direta__lida]="
                                                                     vista.todos
                                                                 "
+                                                                [attr.aria-label]="vista.texto"
+                                                                [pTooltip]="vista.texto"
+                                                                tooltipPosition="top"
                                                                 aria-haspopup="dialog"
                                                                 (click)="
                                                                     abrirVisualizacao(
@@ -357,19 +360,14 @@
                                                                     )
                                                                 "
                                                             >
-                                                                @if (vista.todos) {
-                                                                    <i
-                                                                        class="pi pi-check"
-                                                                        aria-hidden="true"
-                                                                    ></i
-                                                                    ><i
-                                                                        class="pi pi-check conversa-direta__lida-segundo"
-                                                                        aria-hidden="true"
-                                                                    ></i>
-                                                                } @else {
-                                                                    ·
-                                                                }
-                                                                {{ vista.texto }}
+                                                                <i
+                                                                    class="pi pi-check"
+                                                                    aria-hidden="true"
+                                                                ></i
+                                                                ><i
+                                                                    class="pi pi-check conversa-direta__lida-segundo"
+                                                                    aria-hidden="true"
+                                                                ></i>
                                                             </button>
                                                         } @else if (
                                                             minha &&

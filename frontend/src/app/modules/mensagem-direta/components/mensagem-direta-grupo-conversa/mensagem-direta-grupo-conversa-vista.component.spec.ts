@@ -83,12 +83,15 @@ describe('MensagemDiretaGrupoConversaComponent — "Vista por" (task 500)', () =
 
     it('um de dois viu: "Vista por 1 de 2"; o evento LEITURA do outro vira "Vista por todos" sem reler', async () => {
         await abrir([DA_CAMILA, MINHA], [{ usuarioId: 9, lidaAteData: ENVIADA_EM }]);
-        expect(vista()?.textContent).toContain('Vista por 1 de 2');
+        expect(vista()?.getAttribute('aria-label')).toBe('Vista por 1 de 2');
+        expect(vista()?.classList, 'nem todos viram: os dois checks ficam cinza').not.toContain('conversa-direta__lida');
+        expect(vista()?.querySelectorAll('.pi-check').length).toBe(2);
+        expect(vista()?.textContent?.trim(), 'sem texto no rodapé; o texto fica no tooltip').toBe('');
         expect(rodapeDe(MINHA_ID)?.textContent).not.toContain('Enviada');
 
         estado.grupoEstado.aplicarLeitura('G7', 12, new Date(ENVIADA_EM.getTime() + 1_000));
         await redesenhar();
-        expect(vista()?.textContent).toContain('Vista por todos');
+        expect(vista()?.getAttribute('aria-label')).toBe('Vista por todos');
         expect(vista()?.classList).toContain('conversa-direta__lida');
     });
 
@@ -96,19 +99,19 @@ describe('MensagemDiretaGrupoConversaComponent — "Vista por" (task 500)', () =
         await abrir([DA_CAMILA, MINHA], [{ usuarioId: 9, lidaAteData: ENVIADA_EM }]);
         estado.grupoEstado.aplicarLeitura('G7', 9, DA_CAMILA.createdDate);
         await redesenhar();
-        expect(vista()?.textContent).toContain('Vista por 1 de 2');
+        expect(vista()?.getAttribute('aria-label')).toBe('Vista por 1 de 2');
     });
 
     it('a mensagem mais nova de outra pessoa também mostra o "Vista por", para qualquer membro', async () => {
         const daCamilaDepois = mensagem(DA_CAMILA_ID, 9, 'Camila por último', { createdDate: new Date(ENVIADA_EM.getTime() + 60_000) });
         await abrir([MINHA, daCamilaDepois], [{ usuarioId: 12, lidaAteData: daCamilaDepois.createdDate }]);
-        expect(rodapeDe(DA_CAMILA_ID)?.querySelector('.conversa-direta__vista')?.textContent).toContain('Vista por 1 de 2');
+        expect(rodapeDe(DA_CAMILA_ID)?.querySelector('.conversa-direta__vista')?.getAttribute('aria-label')).toBe('Vista por 1 de 2');
     });
 
     it('a mensagem do sistema não tem "Vista por": vale a mensagem de pessoa mais nova', async () => {
         const doSistema = mensagem(DO_SISTEMA_ID, null, 'Davi entrou no grupo', { autor: AutorMensagemDiretaEnum.SISTEMA, createdDate: new Date(ENVIADA_EM.getTime() + 60_000) });
         await abrir([MINHA, doSistema], [{ usuarioId: 9, lidaAteData: doSistema.createdDate }]);
-        expect(rodapeDe(MINHA_ID)?.querySelector('.conversa-direta__vista')?.textContent).toContain('Vista por 1 de 2');
+        expect(rodapeDe(MINHA_ID)?.querySelector('.conversa-direta__vista')?.getAttribute('aria-label')).toBe('Vista por 1 de 2');
     });
 
     it('o rodapé abre o painel com quem visualizou e quem ainda não; o autor não aparece', async () => {
@@ -120,6 +123,18 @@ describe('MensagemDiretaGrupoConversaComponent — "Vista por" (task 500)', () =
         expect(painel()?.textContent).toContain('Ainda não visualizaram (1)');
         expect(painel()?.textContent).toContain('Davi Souza');
         expect(painel()?.textContent).not.toContain('Eu');
+        expect(painel()?.querySelectorAll('app-avatar-usuario').length, 'cada pessoa com o avatar').toBe(2);
+    });
+
+    it('o avatar do painel usa a cor que a pessoa escolheu', async () => {
+        await abrir([DA_CAMILA, MINHA], [{ usuarioId: 9, lidaAteData: ENVIADA_EM }], {
+            membros: [membro(1, 'Eu'), { ...membro(9, 'Camila Duarte'), corAvatar: '#16A34A' }, membro(12, 'Davi Souza')],
+        });
+        vista()!.click();
+        await redesenhar();
+        const avatares = Array.from(painel()!.querySelectorAll<HTMLElement>('app-avatar-usuario'));
+        const daCamila = avatares.find((avatar) => avatar.closest('li')?.textContent?.includes('Camila'));
+        expect(daCamila?.querySelector<HTMLElement>('.avatar-usuario')?.style.background.toLowerCase()).toMatch(/16a34a|rgb\(22, 163, 74\)/);
     });
 
     it('o menu "Visto por" abre o painel de uma mensagem antiga', async () => {

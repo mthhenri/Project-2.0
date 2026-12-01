@@ -42,3 +42,10 @@ Corrigido no SCSS da conversa do grupo e conferido de novo pela cor computada.
 - O roteiro fecha o painel clicando fora: Esc fecha o popup do chat inteiro (armadilha já registrada na skill `verify`).
 - Não foi exercitado ao vivo um canal de demanda; a regra é a mesma (os membros vêm de `CanalAcessoService.listarMembros`) e o caso da
   supervisão está coberto por teste de integração e de componente.
+
+## Ajuste do autor (mesmo dia)
+
+Rodapé só com os dois checks (cinza: nem todos viram; azul: todos viram; texto no tooltip e no `aria-label`) e painel com o avatar na cor
+de cada pessoa. Reverificado ao vivo com o mesmo roteiro: cores computadas `rgb(100, 116, 139)` (claro) e `rgb(161, 161, 170)` (escuro) no
+parcial, `rgb(59, 130, 246)` com todos; avatares com as cores escolhidas (`#16A34A`, `#DB2777`); 5 formatos × 2 temas sem erro de página.
+Frontend 3015/3015, build e `lint:tudo` verdes.

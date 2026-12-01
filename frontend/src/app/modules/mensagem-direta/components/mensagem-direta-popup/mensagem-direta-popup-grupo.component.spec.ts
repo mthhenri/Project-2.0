@@ -301,11 +301,11 @@ describe('MensagemDiretaPopupComponent — grupos', () => {
             grupoId: 7, mensagens: [minha], proximoCursor: null, leituras: [{ usuarioId: 9, lidaAteData: '2026-10-21T14:10:00.000Z' }],
         });
         await tela.atualizar();
-        expect(texto()).toContain('Vista por 1 de 2');
+        expect(tela.elemento.querySelector('.conversa-direta__vista')?.getAttribute('aria-label')).toBe('Vista por 1 de 2');
 
         eventos.ouvintes!.aoEvento({ tipo: 'LEITURA', conversaId: 'G7', usuarioId: 12, lidaAteDate: '2026-10-21T14:10:00.000Z' } as never);
         await tela.atualizar();
-        expect(texto()).toContain('Vista por todos');
+        expect(tela.elemento.querySelector('.conversa-direta__vista')?.getAttribute('aria-label')).toBe('Vista por todos');
         expect(tela.http.match((requisicao) => requisicao.url.endsWith('/grupo/7/mensagens')).length, 'o evento não relê a conversa').toBe(0);
     });
 

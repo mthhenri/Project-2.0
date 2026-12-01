@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal, viewChild } from '@angular/core';
 import { listarQuemVisualizouAMensagem } from '@project20/shared';
 import { Popover, PopoverModule } from 'primeng/popover';
+import { AvatarUsuarioComponent } from '../../../../shared/components/avatar-usuario/avatar-usuario.component';
 import { LeituraNoGrupo, MembroNoGrupo } from '../../utils/grupo.util';
 import { MensagemNaConversa } from '../../utils/mensagem-direta.util';
 
@@ -8,6 +9,8 @@ import { MensagemNaConversa } from '../../utils/mensagem-direta.util';
 interface PessoaNoPainel {
     usuarioId: number;
     nome: string;
+    /** A cor da bolinha que a pessoa escolheu; `null` = cor padrão. */
+    cor: string | null;
 }
 
 /**
@@ -17,7 +20,7 @@ interface PessoaNoPainel {
 @Component({
     selector: 'app-mensagem-direta-grupo-visualizacao',
     standalone: true,
-    imports: [PopoverModule],
+    imports: [PopoverModule, AvatarUsuarioComponent],
     templateUrl: './mensagem-direta-grupo-visualizacao.component.html',
     styleUrl: './mensagem-direta-grupo-visualizacao.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,9 +36,9 @@ export class MensagemDiretaGrupoVisualizacaoComponent {
     protected readonly pessoas = computed(() => {
         const mensagem = this.mensagem();
         if (!mensagem) return { visualizaram: [] as PessoaNoPainel[], pendentes: [] as PessoaNoPainel[] };
-        const nomes = new Map(this.membros().map((membro) => [membro.usuarioId, membro.usuarioNome]));
+        const porUsuario = new Map(this.membros().map((membro) => [membro.usuarioId, membro]));
         const quem = listarQuemVisualizouAMensagem({ mensagem, membros: this.membros(), leituras: this.leituras() });
-        const comNome = (ids: number[]) => ids.map((usuarioId) => ({ usuarioId, nome: nomes.get(usuarioId) ?? '' }));
+        const comNome = (ids: number[]) => ids.map((usuarioId) => ({ usuarioId, nome: porUsuario.get(usuarioId)?.usuarioNome ?? '', cor: porUsuario.get(usuarioId)?.corAvatar ?? null }));
         return { visualizaram: comNome(quem.visualizaram), pendentes: comNome(quem.pendentes) };
     });
 

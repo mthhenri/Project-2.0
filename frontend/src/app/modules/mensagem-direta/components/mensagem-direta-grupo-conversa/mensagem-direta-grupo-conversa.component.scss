@@ -29,11 +29,12 @@
         }
     }
 
-    // O "Vista por" da mensagem mais nova (task 500): parece texto do rodapé, mas abre o painel de quem visualizou.
+    // O "Vista por" da mensagem mais nova (task 500): só os dois checks, cinza (no tom do rodapé) enquanto nem todos viram e na cor do "Lida"
+    // quando todos viram; o texto fica no tooltip e no `aria-label`. Abre o painel de quem visualizou.
     &__vista {
         display: inline-flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: 0.125rem;
         border: 0;
         border-radius: 4px;
         background: transparent;
@@ -42,8 +43,8 @@
         color: inherit;
         cursor: pointer;
 
-        &:hover {
-            text-decoration: underline;
+        i {
+            font-size: 0.625rem;
         }
 
         &:focus-visible {

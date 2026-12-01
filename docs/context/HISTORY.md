@@ -12,6 +12,18 @@
 
 ---
 
+## 2026-12-01 — Task 500, ajuste: "Vista por" só com os checks e painel com avatar
+
+A pedido do autor, depois de ver a primeira versão: o rodapé deixa de escrever "Vista por N de M" / "Vista por todos" e mostra só os dois
+checks — **cinza** (no tom do rodapé) quando alguém viu mas nem todos, **azul** (a cor do "Lida" do um a um) quando todos viram. O texto
+continua no tooltip e no `aria-label` do botão. Enquanto ninguém viu, fica o "Enviada" como antes. O painel "Visto por" mostra cada pessoa
+com o `app-avatar-usuario` na cor que ela escolheu (`corAvatar`), como nos detalhes do grupo.
+
+Testes: frontend 3015/3015 (os de componente passaram a conferir `aria-label`, cor e os avatares; um novo para a cor do avatar); build
+verde; `lint:tudo` sem erros. Ao vivo: cinza `rgb(100, 116, 139)` no claro e `rgb(161, 161, 170)` no escuro com 1 de 2, azul
+`rgb(59, 130, 246)` com todos, tooltip "Vista por 1 de 2", avatares verde e rosa das cores escolhidas; 5 formatos × 2 temas, painel
+dentro da tela em todos, sem erro de página.
+
 ## 2026-12-01 — Task 500: "Vista por" no grupo e no canal do chat
 
 O autor pediu para o chat em grupo mostrar quem já visualizou a mensagem; a spec 247 tinha decidido o contrário ("Lida" não se aplica ao
