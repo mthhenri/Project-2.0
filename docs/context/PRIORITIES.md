@@ -40,7 +40,14 @@ Resolver depois do bloco "Agora", sem ordem entre si.
 - **P-043** — chat da IA: pergunta sem resposta, mas com custo registrado. "Temos que ver" (2026-10-31).
 - Specs **422, 427, 429 e 455** — login igual para inativo e inexistente, justificativa de ponto na service, último administrador sem corrida, descrição obrigatória ao encerrar. "Temos que corrigir" (2026-12-07).
 - Spec **453** — retomada e bom-dia respondem na conversa do dia. "Temos que ajustar" (2026-12-07).
-- Spec **484** — tela Projetos acima de 100. "Temos que corrigir", com paginação que só aparece com mais de 10 projetos (a spec ainda diz "carregar todos": reescrever antes) (2026-12-07).
+- Spec **484** — tela Projetos acima de 100. "Temos que corrigir" com paginação: 20 por página, botões só com mais de 10 projetos (a spec ainda diz "carregar todos": reescrever antes) (2026-12-07).
+- Specs **336, 451, 365 e 383** — próximo check-in no menu, "Minhas demandas" após proposta, proposta do resumo num ponto só, demanda pai com o acesso de quem pede. "Temos que ajustar/tratar" (2026-12-07).
+- Decisões de regra do autor para as specs do backlog (2026-12-07), a aplicar ao reescrever cada uma:
+  **380** não existe mover entre projetos pelo sistema (é manual); **386** conexão entre projetos não; **403** plano arquivado é só leitura;
+  **431** custo da estimativa visível a qualquer um; **435** manter como está (falha parcial é rara); **454** o desenvolvedor só altera a
+  descrição da própria execução enquanto ela está aberta (sem fim), nada mais; **458** o desenvolvedor não tem a tela Projetos;
+  **477** o que a pessoa não enxerga responde como inexistente (404); **388** participação na demanda é recurso, não falha;
+  **393** supervisão sobre o gestor rebaixado não é problema; **423** baixa prioridade, o sistema não é público.
 - Spec **371** — desfazer a criação de demanda contra a regra de exclusão. "Temos que ver" (2026-12-07).
 
 ## 4. A pensar
@@ -54,6 +61,7 @@ Sem urgência; o autor quer conversar antes de especificar.
 - **317** — volume do aviso do chat de 1 a 5 (3 é o atual). A porcentagem de cada nível precisa ser testada ouvindo; fica como ideia por ora (2026-11-06).
 - **I-040** — documentar tabelas e campos na tela de Modelagem. Olhar, sem ser prioridade (2026-10-31).
 - **I-055** — rever a arquitetura de pastas dos workspaces. "Deixa anotado pra falarmos depois" (2026-12-07).
+- **I-056** — Project Desktop sem o `shell` do Electron (links externos e download da versão nova). "Temos que discutir, anota pra depois" (2026-12-07).
 
 ## 5. Esperando o Git (Gitea)
 

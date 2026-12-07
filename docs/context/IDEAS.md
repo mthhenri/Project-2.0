@@ -189,3 +189,10 @@
 - **Por quê:** pontos levantados na conversa: "chat" quer dizer o chat com a IA e `mensagem-direta` o chat entre colaboradores (no `shared` ainda há `dtos/grupo` à parte); as pastas `executores/` e `ferramentas/` da IA estão espalhadas por uns 12 módulos do backend; no front, `plano` mora em `chat/components`, pad e anotações em `usuario` e `documentacao` existe só no front; arquivos grandes (`demanda.repository.ts` ~2000 linhas, `mensagem-direta-estado.service.ts` ~1060, `chat.page.ts` ~920); um teste solto na raiz do módulo `checkin`.
 - **Custo aparente:** mover é mecânico, mas mexe em imports de todo o projeto e no histórico do Git; decidir com o autor o que incomoda antes de especificar.
 
+### I-056 — Project Desktop sem o `shell` do Electron · desktop
+
+- **Ideia:** deixar de usar `shell.openExternal` no desktop. Hoje ele abre no navegador do sistema os links externos (janela principal e janela de chat, `desktop/src/main.ts`) e o download da versão nova (menu da bandeja).
+- **Origem:** o autor, em 2026-12-07: "não deveria usar isso de shell"; pediu anotar para discutir depois.
+- **Por quê:** a decidir na conversa. O download já tem caminho próprio nas specs 463 e 464 (baixar dentro do app); para os links externos, opções levantadas: bloquear e avisar, abrir numa janela do próprio desktop ou copiar o link.
+- **Custo aparente:** só o desktop (nova versão do executável); nenhuma mudança no front ou no backend para os links.
+
