@@ -118,6 +118,8 @@ export class ExecucaoHistoricoPage implements OnInit {
 
     readonly execucoes = signal<ExecucaoItemDto[]>([]);
     readonly usuarios = signal<UsuarioResumoDto[]>([]);
+    /** Tipo de cada pessoa da lista, para o "Agora" decidir pelo dono se a descrição é obrigatória ao pausar (task 455). */
+    readonly tiposDosUsuarios = computed(() => new Map(this.usuarios().map((usuario) => [usuario.id, usuario.tipo])));
     readonly totalRegistros = signal<number>(0);
     readonly totalMinutosDia = signal<number>(0);
     readonly carregando = signal<boolean>(false);

@@ -238,7 +238,7 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | Task | Severidade | Área | Entrega | Achados | Decisão |
 |---|---|---|---|---|---|
 | **454** | Média | backend/execucao e frontend/execucao | Editar a própria execução: a tela e a API com a mesma regra | A-169 | pendente |
-| **455** | Baixa | frontend/execucao e casca | Encerrar execução: a descrição obrigatória decidida pelo dono da atividade em toda a interface | A-170 | pendente |
+| **455** | Baixa | frontend/execucao e casca | Encerrar execução: a descrição obrigatória decidida pelo dono da atividade em toda a interface | A-170 | decidida e feita |
 | **456** | Baixa | frontend/demanda | Demandas: o item "Tags" do menu de contexto só aparece para quem pode atribuir | A-171 | — |
 | **457** | Baixa | frontend/usuario e casca | Anotações: o link direto aplica a mesma regra do botão | A-172 | — |
 | **458** | Baixa | frontend/projeto | Projetos: o menu e a rota contam a mesma regra para o desenvolvedor | A-173, A-174 | pendente |

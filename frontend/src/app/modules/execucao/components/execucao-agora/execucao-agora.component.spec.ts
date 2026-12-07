@@ -20,7 +20,7 @@ function criarAtiva(id: number, sobrescritas: Partial<ExecucaoItemDto> = {}): Ex
     };
 }
 
-async function montar(entradas: { ativas: ExecucaoItemDto[]; podeIniciar?: boolean; descricaoObrigatoria?: boolean; mostrarUsuario?: boolean }) {
+async function montar(entradas: { ativas: ExecucaoItemDto[]; podeIniciar?: boolean; tiposDosDonos?: ReadonlyMap<number, TipoUsuarioEnum>; mostrarUsuario?: boolean }) {
     TestBed.resetTestingModule();
     return montarComponente(ExecucaoAgoraComponent, { usuario: TipoUsuarioEnum.DESENVOLVEDOR, entradas });
 }
@@ -56,7 +56,7 @@ describe('ExecucaoAgoraComponent', () => {
     });
 
     it('pausar abre o diálogo "Encerrar execução" com a execução e a descrição atual', async () => {
-        const montado = await montar({ ativas: [criarAtiva(1)], descricaoObrigatoria: true });
+        const montado = await montar({ ativas: [criarAtiva(1)] });
         const abrir = vi.spyOn(ExecucaoEncerrarDialogComponent.prototype, 'abrir').mockImplementation(() => {});
 
         (montado.elemento.querySelector('button[aria-label="Pausar execução"]') as HTMLButtonElement).click();
@@ -64,12 +64,18 @@ describe('ExecucaoAgoraComponent', () => {
         expect(abrir).toHaveBeenCalledWith({ execucaoId: 1, atividadeId: 21, descricao: 'Descrição 1', descricaoOpcional: false });
     });
 
-    it('a descrição é opcional quando a tela não exige (gestor)', async () => {
-        const montado = await montar({ ativas: [criarAtiva(1)], descricaoObrigatoria: false });
+    it('a obrigatoriedade da descrição segue o dono da execução, não quem está logado (task 455)', async () => {
+        const tiposDosDonos = new Map([[1, TipoUsuarioEnum.DESENVOLVEDOR], [2, TipoUsuarioEnum.GESTOR], [3, TipoUsuarioEnum.AUXILIAR]]);
+        const montado = await montarComponente(ExecucaoAgoraComponent, {
+            usuario: TipoUsuarioEnum.GESTOR,
+            entradas: { ativas: [criarAtiva(1), criarAtiva(2, { usuarioId: 2 }), criarAtiva(3, { usuarioId: 3 })], mostrarUsuario: true, tiposDosDonos },
+        });
         const abrir = vi.spyOn(ExecucaoEncerrarDialogComponent.prototype, 'abrir').mockImplementation(() => {});
 
-        (montado.elemento.querySelector('button[aria-label="Pausar execução"]') as HTMLButtonElement).click();
+        const botoes = montado.elemento.querySelectorAll<HTMLButtonElement>('button[aria-label="Pausar execução"]');
+        botoes.forEach((botao) => botao.click());
 
-        expect(abrir).toHaveBeenCalledWith(expect.objectContaining({ descricaoOpcional: true }));
+        expect(abrir.mock.calls.map(([dados]) => [dados.execucaoId, dados.descricaoOpcional])).toEqual([[1, false], [2, true], [3, false]]);
     });
+
 });

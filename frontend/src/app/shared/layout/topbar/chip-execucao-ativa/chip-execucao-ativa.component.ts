@@ -55,7 +55,8 @@ export class ChipExecucaoAtivaComponent {
             execucaoId: execucao.id,
             atividadeId: execucao.atividadeId,
             descricao: execucao.descricao,
-            // Descrição obrigatória para desenvolvedor, opcional para gestor (regra do `ExecucaoEncerrarDto`).
+            // Descrição obrigatória para desenvolvedor, opcional para gestor (regra do `ExecucaoEncerrarDto`, decidida pelo dono da atividade).
+            // O chip mostra só a execução de quem está logado (`GET /execucao/ativa`), então o dono é a própria sessão (task 455).
             descricaoOpcional: this.sessao.eGestor(),
         });
     }

@@ -12,6 +12,18 @@
 
 ---
 
+## 2026-12-07 — Task 455: pausar pelo "Agora" exige a descrição quando o dono é desenvolvedor
+
+O painel "Agora" de Execuções decidia a obrigatoriedade da descrição pelo tipo de quem está logado; o backend decide pelo dono da
+atividade. O gestor pausando a execução de um desenvolvedor via o campo como "(opcional)" e levava 400 ao esvaziá-lo. A spec pedia
+decisão do autor entre campo novo nos DTOs e tratar o erro; a correção usa o tipo do dono **sem campo novo**: a página já carrega a lista
+de usuários (com `tipo`) para o filtro e passa ao `ExecucaoAgoraComponent` o mapa `tiposDosDonos`; dono fora do mapa (o desenvolvedor vendo
+a própria) é obrigatório. O chip da topbar ficou como estava: ele só mostra a execução de quem está logado, então o dono é a sessão.
+
+Testes: frontend 3015/3015, build verde, `lint:tudo` sem erros. Ao vivo nos 5 formatos e dois temas: sem "(opcional)", Encerrar vazio
+bloqueado no cliente sem `PATCH`; contraprova com o código anterior mostrou "(opcional)" e o `PATCH` vazio recusado pelo servidor.
+Relatório em `docs/specs/done/455-encerrar-execucao-descricao-obrigatoria-pelo-dono/verificacao.md`.
+
 ## 2026-12-07 — Tasks 422, 427 e 429: login, justificativa de ponto e último administrador
 
 O autor pediu as correções de segurança primeiro (triagem do backlog nesta data). Três specs da guarda-chuva

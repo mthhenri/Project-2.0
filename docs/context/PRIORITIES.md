@@ -38,7 +38,6 @@ Resolver depois do bloco "Agora", sem ordem entre si.
 - **P-023** — desfazer a entrada numa demanda sem outros membros é recusado. "Temos que resolver"; decidir antes se a recusa é o certo (2026-10-31).
 - **P-025** — conversas dos desenvolvedores: período e busca olham só uma janela do histórico. "Temos que ver, depois" (2026-10-31).
 - **P-043** — chat da IA: pergunta sem resposta, mas com custo registrado. "Temos que ver" (2026-10-31).
-- Spec **455** — descrição obrigatória ao encerrar (422, 427 e 429, do mesmo pedido, feitas em 2026-12-07). "Temos que corrigir" (2026-12-07).
 - Spec **453** — retomada e bom-dia respondem na conversa do dia. "Temos que ajustar" (2026-12-07).
 - Spec **484** — tela Projetos acima de 100. "Temos que corrigir" com paginação: 20 por página, botões só quando houver segunda página (mais de 20 projetos) (a spec ainda diz "carregar todos": reescrever antes) (2026-12-07).
 - Specs **336, 451, 365 e 383** — próximo check-in no menu, "Minhas demandas" após proposta, proposta do resumo num ponto só, demanda pai com o acesso de quem pede. "Temos que ajustar/tratar" (2026-12-07).
