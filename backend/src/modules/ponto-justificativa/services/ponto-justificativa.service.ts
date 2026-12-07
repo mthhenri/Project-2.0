@@ -11,7 +11,9 @@ import {
     PontoJustificativaListarDto,
     PontoJustificativaRecuperarDto,
     StandardResponse,
+    atuaComoDesenvolvedor,
 } from '@project20/shared';
+import { Usuario } from '../../usuario/domain/models/usuario.model';
 
 @Injectable()
 export class PontoJustificativaService {
@@ -22,17 +24,15 @@ export class PontoJustificativaService {
 
     /**
    * Cria uma justificativa de ponto para um usuário num dia específico. Exclusivo de
-   * gestor: o `gestorId` vem do usuário autenticado. Valida a existência do usuário, o
-   * teto de horas (<= jornada diária) e a unicidade (uma justificativa ativa por dia).
+   * gestor: o `gestorId` vem do usuário autenticado. Valida quem pode ser justificado
+   * (`recuperarUsuarioJustificavel`), o teto de horas (<= jornada diária) e a unicidade
+   * (uma justificativa ativa por dia).
    */
     async criar(
         dto: PontoJustificativaCriarDto,
         usuarioAtivo: JwtPayload,
     ): Promise<StandardResponse<PontoJustificativaCriadaDto>> {
-        const usuarioJustificado = await this.usuarioRepositorio.recuperar({ id: dto.usuarioId });
-        if (!usuarioJustificado) {
-            throw new ResourceNotFoundException('Usuário');
-        }
+        const usuarioJustificado = await this.recuperarUsuarioJustificavel(dto, usuarioAtivo);
 
         if (dto.horasCobertas > usuarioJustificado.horasDiariasNecessarias) {
             throw new BusinessException(
@@ -62,6 +62,27 @@ export class PontoJustificativaService {
             dados:    justificativaCriada,
             mensagem: 'Justificativa criada com sucesso',
         };
+    }
+
+    /**
+     * Regra única de quem tem o ponto justificado (task 427): outra pessoa, nunca quem pede; alguém que atua como
+     * desenvolvedor (gestor e administrador não têm ponto) e ativo. A rota e a proposta da IA passam por aqui.
+     */
+    async recuperarUsuarioJustificavel(dto: PontoJustificativaCriarDto, usuarioAtivo: JwtPayload): Promise<Usuario> {
+        const usuarioJustificado = await this.usuarioRepositorio.recuperar({ id: dto.usuarioId });
+        if (!usuarioJustificado) {
+            throw new ResourceNotFoundException('Usuário');
+        }
+        if (usuarioJustificado.id === usuarioAtivo.sub) {
+            throw new BusinessException('Só se justifica o ponto de outra pessoa, não o seu');
+        }
+        if (!atuaComoDesenvolvedor(usuarioJustificado.tipo)) {
+            throw new BusinessException('Só se justifica o ponto de quem atua como desenvolvedor');
+        }
+        if (!usuarioJustificado.ativo) {
+            throw new BusinessException('Não se justifica o ponto de usuário inativo');
+        }
+        return usuarioJustificado;
     }
 
     /** Lista as justificativas de um usuário num mês. Exclusivo de gestor. */

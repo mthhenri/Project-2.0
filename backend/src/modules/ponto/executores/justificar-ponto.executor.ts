@@ -9,9 +9,9 @@ import { ExecutorPropostaIa } from '../../proposta-ia/domain/executor-proposta-i
 import { validarDadosDaProposta } from '../../proposta-ia/domain/validar-dados-da-proposta';
 
 /**
- * Executor da proposta `JUSTIFICAR_PONTO` (task 231): cria pela `PontoJustificativaService.criar` com o usuário do token, que valida a pessoa, a
- * jornada e a duplicidade. Só o gestor, para outra pessoa: a service não confere o tipo (quem barra é o `@GestorOnly` da controller), então o
- * executor confere. Desfazer exclui (soft delete) a justificativa criada, só se ela continua como a proposta a deixou.
+ * Executor da proposta `JUSTIFICAR_PONTO` (task 231): cria pela `PontoJustificativaService.criar` com o usuário do token, que valida a pessoa (outra,
+ * que atua como desenvolvedor e ativa; task 427), a jornada e a duplicidade. Só o gestor: a service não confere o tipo de quem pede (quem barra
+ * é o `@GestorOnly` da controller), então o executor confere. Desfazer exclui (soft delete) a justificativa criada, só se ela continua como a proposta a deixou.
  */
 @Injectable()
 export class JustificarPontoExecutor implements ExecutorPropostaIa {
@@ -29,7 +29,6 @@ export class JustificarPontoExecutor implements ExecutorPropostaIa {
     async executar(dados: Record<string, unknown>, usuarioAtivo: JwtPayload): Promise<Record<string, unknown>> {
         this.exigirGestor(usuarioAtivo);
         const entrada = validarDadosDaProposta(PropostaJustificarPontoDadosDto, dados);
-        if (entrada.usuarioId === usuarioAtivo.sub) throw new BusinessException('Só se justifica o ponto de outra pessoa, não o seu');
         const criada = (
             await this.pontoJustificativaService.criar(
                 { usuarioId: entrada.usuarioId, diaData: entrada.diaData, nome: entrada.nome, descricao: entrada.descricao, horasCobertas: entrada.horasCobertas },

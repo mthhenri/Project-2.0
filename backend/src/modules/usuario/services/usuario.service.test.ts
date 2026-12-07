@@ -43,6 +43,15 @@ function criarRepositorioDeUsuarios(alvo: { id: number; tipo: TipoUsuarioEnum; a
         validarLogin: async () => false,
         listarAdministradoresAtivos: async () => administradoresAtivos.map((id) => ({ id })),
         alterar: async () => { chamadas.push('alterar'); return {}; },
+        // A guarda sob trava (task 429) vive no repository; o dublê recusa como ele, pela lista de administradores ativos.
+        alterarPreservandoAdministradorAtivo: async (dto: { id: number }) => {
+            if (administradoresAtivos.includes(dto.id) && administradoresAtivos.length === 1) return null;
+            chamadas.push('alterar'); return {};
+        },
+        excluirPreservandoAdministradorAtivo: async (dto: { id: number }) => {
+            if (administradoresAtivos.includes(dto.id) && administradoresAtivos.length === 1) return false;
+            chamadas.push('excluir'); return true;
+        },
         validarExecucoes: async () => possuiExecucoes,
         validarVinculoComDemanda: async () => vinculos.comDemanda,
         validarExecucaoAtiva: async () => vinculos.execucaoAtiva,
@@ -368,4 +377,18 @@ test('alterar: quem já é gestor trocando para administrador não passa pela tr
     };
     await criarServico(repositorio).alterar({ id: 4, tipo: TipoUsuarioEnum.ADMINISTRADOR }, ADMINISTRADOR_LOGADO);
     assert.equal(consultou, false);
+});
+
+// Corrida (task 429): a conferência em memória passou, mas outra requisição tirou o outro administrador antes da gravação. A gravação sob
+// trava recusa e a service responde com a mesma mensagem.
+test('alterar e excluir: a gravação sob trava recusa quando o outro administrador saiu no meio do caminho', async () => {
+    const repositorio = {
+        ...criarRepositorioDeUsuarios(ADMINISTRADOR_ATIVO, [1, 2]),
+        alterarPreservandoAdministradorAtivo: async () => null,
+        excluirPreservandoAdministradorAtivo: async () => false,
+    };
+    const mensagem = (erro: BusinessException) => (erro.getResponse() as { mensagem: string }).mensagem === 'O sistema deve ter ao menos um administrador ativo';
+    await assert.rejects(() => criarServico(repositorio).alterar({ id: 2, ativo: false }, ADMINISTRADOR_LOGADO), mensagem);
+    await assert.rejects(() => criarServico(repositorio).excluir({ id: 2 }, ADMINISTRADOR_LOGADO), mensagem);
+    assert.deepEqual(repositorio.chamadas, []);
 });

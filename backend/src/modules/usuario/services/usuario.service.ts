@@ -30,6 +30,8 @@ import { ResourceNotFoundException } from '../../../core/exceptions/resource-not
 import { UnauthorizedAccessException } from '../../../core/exceptions/unauthorized-access.exception';
 import { JwtPayload } from '../../autenticacao/domain/interfaces/jwt-payload.interface';
 
+const MENSAGEM_SEM_ADMINISTRADOR_ATIVO = 'O sistema deve ter ao menos um administrador ativo';
+
 @Injectable()
 export class UsuarioService {
     constructor(private readonly usuarioRepositorio: UsuarioRepository) {}
@@ -178,7 +180,14 @@ export class UsuarioService {
             await this.validarPermanenciaDeAdministradorAtivo(usuarioEncontrado);
         }
 
-        const usuarioAlterado = await this.usuarioRepositorio.alterar(dto);
+        // A conferência acima responde cedo; a gravação repete a guarda sob trava, para duas alterações simultâneas não tirarem
+        // cada uma um administrador diferente (task 429).
+        const usuarioAlterado = deixaDeSerAdministrador || deixaDeSerAtivo
+            ? await this.usuarioRepositorio.alterarPreservandoAdministradorAtivo(dto)
+            : await this.usuarioRepositorio.alterar(dto);
+        if (usuarioAlterado === null) {
+            throw new BusinessException(MENSAGEM_SEM_ADMINISTRADOR_ATIVO);
+        }
 
         return {
             sucesso:  true,
@@ -214,7 +223,7 @@ export class UsuarioService {
         const administradoresAtivos = await this.usuarioRepositorio.listarAdministradoresAtivos();
         const outrosAdministradoresAtivos = administradoresAtivos.filter((administrador) => administrador.id !== usuario.id);
         if (outrosAdministradoresAtivos.length === 0) {
-            throw new BusinessException('O sistema deve ter ao menos um administrador ativo');
+            throw new BusinessException(MENSAGEM_SEM_ADMINISTRADOR_ATIVO);
         }
     }
 
@@ -251,7 +260,10 @@ export class UsuarioService {
             throw new BusinessException('O usuário possui execuções registradas e não pode ser excluído; inative-o');
         }
 
-        await this.usuarioRepositorio.excluir({ id: dto.id });
+        // Mesma guarda, agora sob trava, junto da exclusão (task 429).
+        if (!(await this.usuarioRepositorio.excluirPreservandoAdministradorAtivo({ id: dto.id }))) {
+            throw new BusinessException(MENSAGEM_SEM_ADMINISTRADOR_ATIVO);
+        }
 
         return {
             sucesso:  true,

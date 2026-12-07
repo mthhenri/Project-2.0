@@ -329,6 +329,65 @@ export class UsuarioRepository extends BaseRepository<Usuario> {
 
     /** Altera campos do usuário. */
     async alterar(dto: UsuarioInternoAlterarDto): Promise<UsuarioAlteradoDto> {
+        return this.alterarUsuario(dto);
+    }
+
+    /**
+     * Altera o usuário sem deixar o sistema sem administrador ativo (task 429): na mesma transação, trava os administradores ativos e
+     * só grava se o alterado não for um deles ou se sobrar outro. Devolve `null`, sem gravar nada, quando a alteração tiraria o último.
+     */
+    async alterarPreservandoAdministradorAtivo(dto: UsuarioInternoAlterarDto): Promise<UsuarioAlteradoDto | null> {
+        return this.conexaoBancoDados.transaction(async (transacao) => {
+            if (!(await this.travarPermanenciaDeAdministradorAtivo({ id: dto.id }, transacao))) return null;
+            return this.alterarUsuario(dto, transacao);
+        });
+    }
+
+    /** Soft delete do usuário com a mesma trava de `alterarPreservandoAdministradorAtivo`. Devolve `false`, sem excluir, se tiraria o último. */
+    async excluirPreservandoAdministradorAtivo(dto: UsuarioExcluirDto): Promise<boolean> {
+        return this.conexaoBancoDados.transaction(async (transacao) => {
+            if (!(await this.travarPermanenciaDeAdministradorAtivo({ id: dto.id }, transacao))) return false;
+            await this.executarSoftDelete(dto.id, transacao);
+            return true;
+        });
+    }
+
+    /**
+     * Trava (`FOR UPDATE`) as linhas dos administradores ativos até o fim da transação e diz se o usuário pode sair de cena: ele não é um
+     * deles, ou há outro. Uma segunda transação que tire outro administrador espera aqui e, ao seguir, já não conta o que a primeira tirou.
+     */
+    private async travarPermanenciaDeAdministradorAtivo(dto: UsuarioRecuperarDto, transacao: Knex.Transaction): Promise<boolean> {
+        const administradoresAtivos = await this.executarConsulta<{ id: number }>(
+            `
+                SELECT
+                    usuario.id
+                FROM
+                    usuario
+                WHERE
+                    usuario.tipo_usuario_id = (
+                        SELECT
+                            tipo_usuario.id
+                        FROM
+                            tipo_usuario
+                        WHERE
+                            tipo_usuario.codigo = :tipo
+                            AND tipo_usuario.is_deleted = false
+                    )
+                    AND usuario.ativo = true
+                    AND usuario.is_deleted = false
+                ORDER BY
+                    usuario.id
+                FOR UPDATE OF
+                    usuario
+            `,
+            { tipo: TipoUsuarioEnum.ADMINISTRADOR },
+            transacao,
+        );
+        const eAdministradorAtivo = administradoresAtivos.some((administrador) => administrador.id === dto.id);
+        return !eAdministradorAtivo || administradoresAtivos.length > 1;
+    }
+
+    private async alterarUsuario(dto: UsuarioInternoAlterarDto, transacao?: Knex.Transaction): Promise<UsuarioAlteradoDto> {
         const setClauses: string[] = ['updated_date = NOW()'];
         const parametros: Record<string, unknown> = { id: dto.id };
 
@@ -401,6 +460,7 @@ export class UsuarioRepository extends BaseRepository<Usuario> {
                     created_date AS "createdDate"
             `,
             parametros,
+            transacao,
         );
         return resultado[0];
     }

@@ -7,7 +7,6 @@ import { FerramentaIaRegistro } from '../../ferramenta-ia/services/ferramenta-ia
 import { PontoJustificativaRepository } from '../../ponto-justificativa/repositories/ponto-justificativa.repository';
 import { PontoJustificativaService } from '../../ponto-justificativa/services/ponto-justificativa.service';
 import { PropostaIaService } from '../../proposta-ia/services/proposta-ia.service';
-import { UsuarioService } from '../../usuario/services/usuario.service';
 import { JustificarPontoExecutor } from '../executores/justificar-ponto.executor';
 import { ProporJustificarPontoFerramenta } from './propor-justificar-ponto.ferramenta';
 
@@ -28,7 +27,10 @@ function montar(opcoes: { jornada?: number; jaExiste?: boolean; atual?: Record<s
     const criacoes: { dto: Record<string, unknown>; usuario: unknown }[] = [];
     const exclusoes: number[] = [];
     let jaExiste = opcoes.jaExiste ?? false;
-    const usuarioService = { recuperar: async () => ({ dados: { id: 7, nomeCompleto: 'Dev de Teste', horasDiariasNecessarias: opcoes.jornada ?? 8 } }) } as unknown as UsuarioService;
+    // A ferramenta confere quem pode ser justificado pela regra real da service (task 427); só o repositório de usuário é dublê.
+    const servicoDaRegra = new PontoJustificativaService({} as never, {
+        recuperar: async (dto: { id: number }) => ({ id: dto.id, nomeCompleto: 'Dev de Teste', horasDiariasNecessarias: opcoes.jornada ?? 8, tipo: TipoUsuarioEnum.DESENVOLVEDOR, ativo: true }),
+    } as never);
     const repositorio = {
         validarPorUsuarioEDia: async () => jaExiste,
         recuperar: async () => (opcoes.atual === undefined ? { id: 90, ...ENTRADA } : opcoes.atual),
@@ -39,7 +41,7 @@ function montar(opcoes: { jornada?: number; jaExiste?: boolean; atual?: Record<s
     } as unknown as PontoJustificativaService;
     const propostaIa = { criarComAutonomia: async (dto: { tipo: TipoPropostaIaEnum; dados: Record<string, unknown> }) => { propostas.push(dto); return { id: 91, status: 'PENDENTE' }; } } as unknown as PropostaIaService;
     return {
-        ferramenta: new ProporJustificarPontoFerramenta(propostaIa, usuarioService, repositorio),
+        ferramenta: new ProporJustificarPontoFerramenta(propostaIa, servicoDaRegra, repositorio),
         executor: new JustificarPontoExecutor(servico, repositorio),
         propostas, criacoes, exclusoes,
     };
@@ -81,10 +83,9 @@ test('executar: cria pela service com o usuário do token e guarda o que foi cri
     assert.deepEqual(resultado, { justificativaId: 90, ...ENTRADA });
 });
 
-test('executar: desenvolvedor não cria e o gestor não justifica o próprio ponto; nada é gravado', async () => {
+test('executar: desenvolvedor não cria; nada é gravado (o próprio ponto a service recusa, task 427)', async () => {
     const { executor, criacoes } = montar();
     await assert.rejects(() => executor.executar(ENTRADA, DESENVOLVEDOR), UnauthorizedAccessException);
-    await assert.rejects(() => executor.executar({ ...ENTRADA, usuarioId: 1 }, GESTOR), BusinessException);
     assert.deepEqual(criacoes, []);
 });
 

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
 import { UsuarioRepository } from '../../usuario/repositories/usuario.repository';
 import { Usuario } from '../../usuario/domain/models/usuario.model';
 import { AutenticacaoInternoLoginDto, AutenticacaoTokenDto } from '@project20/shared';
@@ -10,6 +11,12 @@ import { JwtPayload } from '../domain/interfaces/jwt-payload.interface';
 import { LimiteDeTentativasDeLogin } from '../domain/limite-de-tentativas-de-login';
 import { segundosAteOCorte } from '../domain/validade-do-token';
 import { ConfigService } from '../../../config/config.service';
+
+/**
+ * Hash comparado quando o login não existe, para o login inexistente custar o mesmo bcrypt que o existente (task 422).
+ * Mesmo custo (10) dos hashes gravados pelo `UsuarioService`; a senha sorteada no início do processo nunca confere.
+ */
+const HASH_DE_LOGIN_INEXISTENTE = bcrypt.hashSync(randomBytes(32).toString('hex'), 10);
 
 @Injectable()
 export class AutenticacaoService {
@@ -22,22 +29,21 @@ export class AutenticacaoService {
         private readonly configService: ConfigService,
     ) {}
 
-    /** Valida login e senha. Retorna o usuário se válido, null se inválido. Lança exceção se inativo. */
+    /**
+     * Valida login e senha. Retorna o usuário se válido, null se inválido. Lança exceção se inativo, mas só depois de a senha
+     * conferir: sem a senha certa, o inativo recebe a mesma resposta de credencial errada e o login não se revela (task 422).
+     */
     async validarCredenciais(login: string, senha: string): Promise<Usuario | null> {
         const usuarioEncontrado = await this.usuarioRepositorio.recuperar({ login });
 
-        if (!usuarioEncontrado) {
+        const senhaEstaCorreta = await bcrypt.compare(senha, usuarioEncontrado?.senhaEncriptada ?? HASH_DE_LOGIN_INEXISTENTE);
+
+        if (!usuarioEncontrado || !senhaEstaCorreta) {
             return null;
         }
 
         if (!usuarioEncontrado.ativo) {
             throw new BusinessException('Usuário inativo');
-        }
-
-        const senhaEstaCorreta = await bcrypt.compare(senha, usuarioEncontrado.senhaEncriptada);
-
-        if (!senhaEstaCorreta) {
-            return null;
         }
 
         return usuarioEncontrado;

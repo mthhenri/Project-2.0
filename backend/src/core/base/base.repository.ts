@@ -37,9 +37,9 @@ export abstract class BaseRepository<TEntidade> {
     }
 
     /**
-   * Executa soft delete na tabela do repositório.
+   * Executa soft delete na tabela do repositório. Com `transacao`, roda dentro dela (opcional, como em `executarComando`).
    */
-    protected async executarSoftDelete(identificador: number): Promise<void> {
+    protected async executarSoftDelete(identificador: number, transacao?: Knex.Transaction): Promise<void> {
         await this.executarComando(
             `
                 UPDATE ${this.nomeTabela}
@@ -51,6 +51,7 @@ export abstract class BaseRepository<TEntidade> {
                     AND is_deleted = false
             `,
             { identificador },
+            transacao,
         );
     }
 

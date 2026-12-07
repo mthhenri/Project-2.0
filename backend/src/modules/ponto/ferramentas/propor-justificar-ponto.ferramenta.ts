@@ -4,13 +4,13 @@ import { BusinessException } from '../../../core/exceptions/business.exception';
 import { JwtPayload } from '../../autenticacao/domain/interfaces/jwt-payload.interface';
 import { FerramentaPropostaIa } from '../../ferramenta-ia/ferramentas/ferramenta-proposta-ia';
 import { PontoJustificativaRepository } from '../../ponto-justificativa/repositories/ponto-justificativa.repository';
+import { PontoJustificativaService } from '../../ponto-justificativa/services/ponto-justificativa.service';
 import { PropostaIaService } from '../../proposta-ia/services/proposta-ia.service';
-import { UsuarioService } from '../../usuario/services/usuario.service';
 
 /**
  * Propõe justificar o ponto de OUTRA pessoa num dia (task 231); **não grava nada** (só o clique de Confirmar grava). É a mesma ação da tela de
- * justificativas, só do gestor. Confere já aqui o que a service só diria no Confirmar (pessoa existe, horas dentro da jornada, dia ainda sem
- * justificativa), para o cartão não nascer impossível. A regra continua na `PontoJustificativaService`.
+ * justificativas, só do gestor. Confere já aqui o que a service só diria no Confirmar (quem pode ser justificado, pela própria
+ * `PontoJustificativaService`; horas dentro da jornada; dia ainda sem justificativa), para o cartão não nascer impossível.
  */
 @Injectable()
 export class ProporJustificarPontoFerramenta extends FerramentaPropostaIa<ProporJustificarPontoDto> {
@@ -25,18 +25,14 @@ export class ProporJustificarPontoFerramenta extends FerramentaPropostaIa<Propor
 
     constructor(
         propostaIaService: PropostaIaService,
-        private readonly usuarioService: UsuarioService,
+        private readonly pontoJustificativaService: PontoJustificativaService,
         private readonly pontoJustificativaRepositorio: PontoJustificativaRepository,
     ) {
         super(propostaIaService);
     }
 
     protected async montarDados(entrada: ProporJustificarPontoDto, usuarioAtivo: JwtPayload): Promise<Record<string, unknown>> {
-        if (entrada.usuarioId === usuarioAtivo.sub) {
-            throw new BusinessException('Só se justifica o ponto de outra pessoa, não o seu. Avise o usuário.');
-        }
-        const usuario = (await this.usuarioService.recuperar({ id: entrada.usuarioId }, usuarioAtivo)).dados;
-        if (!usuario) throw new BusinessException('Usuário não encontrado');
+        const usuario = await this.pontoJustificativaService.recuperarUsuarioJustificavel(entrada, usuarioAtivo);
         if (entrada.horasCobertas > usuario.horasDiariasNecessarias) {
             throw new BusinessException(`A justificativa não pode cobrir mais horas que a jornada diária de ${usuario.nomeCompleto} (${usuario.horasDiariasNecessarias} h).`);
         }

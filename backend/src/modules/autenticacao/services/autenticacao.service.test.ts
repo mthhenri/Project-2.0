@@ -82,6 +82,24 @@ test('usuário inativo não entra, mesmo com a senha certa', async () => {
     });
 });
 
+test('usuário inativo com a senha errada recebe a mesma resposta de credencial errada: o login não se revela (task 422)', async () => {
+    const { servico } = await criarServico([{ ...ATIVO, ativo: false }]);
+    const inativoSenhaErrada = await servico.login({ login: 'maria', senha: 'errada', ip: '10.0.0.1' }).catch((erro) => erro);
+    const loginInexistente = await servico.login({ login: 'fantasma', senha: 'errada', ip: '10.0.0.1' }).catch((erro) => erro);
+
+    assert.ok(inativoSenhaErrada instanceof BusinessException);
+    assert.deepEqual(inativoSenhaErrada.getResponse(), loginInexistente.getResponse());
+    assert.equal((inativoSenhaErrada.getResponse() as { mensagem: string }).mensagem, 'Usuário ou senha incorretos. Confira e tente de novo.');
+});
+
+test('login inexistente também roda o bcrypt, contra um hash fixo (task 422)', async (contexto) => {
+    const { servico } = await criarServico([ATIVO]);
+    const comparar = contexto.mock.method(bcrypt, 'compare');
+    assert.equal(await servico.validarCredenciais('fantasma', 'SenhaCerta#1'), null);
+    assert.equal(comparar.mock.callCount(), 1);
+    assert.match(String(comparar.mock.calls[0].arguments[1]), /^\$2[aby]\$10\$/);
+});
+
 test('usuário excluído não entra: o repository não o devolve e o login cai na mensagem de credencial incorreta', async () => {
     const { servico } = await criarServico([]);
     await assert.rejects(() => servico.login({ login: 'maria', senha: 'SenhaCerta#1', ip: '10.0.0.1' }), (erro: BusinessException) => {
