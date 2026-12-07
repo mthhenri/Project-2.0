@@ -190,14 +190,14 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | Task | Severidade | Área | Entrega | Achados | Decisão |
 |---|---|---|---|---|---|
 | **421** | Média | backend/autenticacao | Login: limitar tentativas | A-128 | decidida e feita |
-| **422** | Baixa | backend/autenticacao | Login: não revelar que um login existe e está inativo | A-129 | — |
+| **422** | Baixa | backend/autenticacao | Login: não revelar que um login existe e está inativo | A-129 | feita |
 | **423** | Média | backend/autenticacao e usuario | Troca de senha: os tokens emitidos antes deixam de valer | A-130 | adiada (P-102) |
 | **424** | Média | backend/usuario | Senha: quem troca a de quem, e com qual confirmação | A-131 | decidida e feita |
 | **425** | Média | backend/usuario | `GET /usuario`: o que o auxiliar recebe de cada usuário | A-132 | decidida e feita |
 | **426** | Média | backend/anotacao | Pad: o gestor lê o pad de outro; e escreve? | A-133 | decidida e feita |
-| **427** | Baixa | backend/ponto-justificativa | Justificativa de ponto: a regra "só de outra pessoa" na service | A-134 | — |
+| **427** | Baixa | backend/ponto-justificativa | Justificativa de ponto: a regra "só de outra pessoa" na service | A-134 | feita |
 | **428** | Baixa | backend/usuario | Promover a gestor: o que fazer com as demandas e a execução ativa do usuário | A-135 | decidida e feita |
-| **429** | Baixa | backend/usuario | Último administrador ativo: a guarda resiste a duas requisições simultâneas | A-136 | — |
+| **429** | Baixa | backend/usuario | Último administrador ativo: a guarda resiste a duas requisições simultâneas | A-136 | feita |
 | **430** | Informativo | docs, backend/calendario e frontend/calendario | Calendário: a leitura dos dias não úteis é aberta a todos? | A-137, A-138 | pendente |
 | **431** | Baixa | backend/mensagem-direta e configuracao-ia | Custo estimado do resumo do grupo mostra o preço do modelo a qualquer membro | A-139 | pendente |
 | **432** | Baixa | backend/ia-custo e autenticacao | Testes: trava de administrador em custos da IA e o auxiliar nos guards | A-140, A-141 | — |

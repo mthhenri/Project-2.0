@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { TipoUsuarioEnum } from '@project20/shared';
-import { testarComBanco, obterConexaoBancoTeste } from '../../../testes/banco-teste';
+import { comAdministradoresGravadosReservados, testarComBanco, obterConexaoBancoTeste } from '../../../testes/banco-teste';
 import { criarRepositorio } from '../../../testes/criar-repositorio';
 import {
     criarAdministrador, criarAtividade, criarAuxiliar, criarDemanda, criarDemandaUsuario, criarDesenvolvedor, criarExecucao, criarGestor, criarUsuario, excluirLinha,
@@ -458,81 +458,90 @@ testarComBanco('listar com comAtividades: só quem é dono de atividade não exc
 
 // Corrida real (task 429): com só dois administradores ativos, A e B, duas conexões do pool tiram cada uma um deles ao mesmo tempo. Sem a
 // trava, as duas conferências veriam "há outro" e o sistema ficaria sem administrador ativo; com ela, a segunda espera e é recusada.
-// Precisa de dados gravados de verdade (fora da transação descartada): os outros administradores ativos ficam inativos só durante o teste.
+// Precisa de dados gravados de verdade (fora da transação descartada): os outros administradores ativos ficam inativos só durante o teste,
+// com a trava de teste que faz quem compara a linha de um administrador esperar, e voltam exatamente como estavam (inclusive `updated_date`).
+// Os logins são próprios, para não colidir com os das fábricas de outros arquivos que rodam em paralelo.
 test('alterar/excluirPreservandoAdministradorAtivo: das duas saídas simultâneas dos dois últimos administradores, uma é recusada', async () => {
     const banco = obterConexaoBancoTeste();
     const repositorio = new UsuarioRepository(banco);
-    const outrosAdministradores = (await repositorio.listarAdministradoresAtivos()).map((linha) => linha.id);
-    const criados: number[] = [];
-    const reativar = async (ids: number[]) => {
-        if (ids.length === 0) return;
-        await banco.raw(
+    const marca = `corrida.429.${process.pid}.${Date.now()}`;
+    await comAdministradoresGravadosReservados(async () => {
+        const outrosAdministradores = (await banco.raw(
+            `
+                SELECT
+                    usuario.id,
+                    usuario.updated_date AS "updatedDate"
+                FROM
+                    usuario
+                    INNER JOIN tipo_usuario ON tipo_usuario.id = usuario.tipo_usuario_id
+                    AND tipo_usuario.is_deleted = false
+                WHERE
+                    tipo_usuario.codigo = :tipo
+                    AND usuario.ativo = true
+                    AND usuario.is_deleted = false
+            `,
+            { tipo: TipoUsuarioEnum.ADMINISTRADOR },
+        )).rows as { id: number; updatedDate: Date }[];
+        const criados: number[] = [];
+        const inativar = (ids: number[]) => banco.raw(
             `
                 UPDATE usuario
                 SET
-                    ativo = true,
+                    ativo = false,
                     updated_date = NOW()
                 WHERE
                     usuario.id = ANY (:ids)
+                    AND usuario.is_deleted = false
             `,
             { ids },
         );
-    };
-    try {
-        if (outrosAdministradores.length > 0) {
-            await banco.raw(
-                `
-                    UPDATE usuario
-                    SET
-                        ativo = false,
-                        updated_date = NOW()
-                    WHERE
-                        usuario.id = ANY (:ids)
-                `,
-                { ids: outrosAdministradores },
-            );
-        }
-        for (const operacao of ['alterar', 'excluir', 'misturada'] as const) {
-            const primeiro = await criarAdministrador(banco as never);
-            const segundo = await criarAdministrador(banco as never);
-            criados.push(primeiro.id, segundo.id);
+        try {
+            if (outrosAdministradores.length > 0) await inativar(outrosAdministradores.map((administrador) => administrador.id));
+            for (const operacao of ['alterar', 'excluir', 'misturada'] as const) {
+                const primeiro = await criarAdministrador(banco as never, { login: `${marca}.${operacao}.a` });
+                const segundo = await criarAdministrador(banco as never, { login: `${marca}.${operacao}.b` });
+                criados.push(primeiro.id, segundo.id);
 
-            const sairDeCena = (id: number, comoExcluir: boolean) => comoExcluir
-                ? repositorio.excluirPreservandoAdministradorAtivo({ id })
-                : repositorio.alterarPreservandoAdministradorAtivo({ id, ativo: false });
-            const resultados = await Promise.all([
-                sairDeCena(primeiro.id, operacao === 'excluir'),
-                sairDeCena(segundo.id, operacao !== 'alterar'),
-            ]);
-            const recusadas = resultados.filter((resultado) => resultado === null || resultado === false);
-            assert.equal(recusadas.length, 1, `${operacao}: exatamente uma das duas é recusada`);
+                const sairDeCena = (id: number, comoExcluir: boolean) => comoExcluir
+                    ? repositorio.excluirPreservandoAdministradorAtivo({ id })
+                    : repositorio.alterarPreservandoAdministradorAtivo({ id, ativo: false });
+                const resultados = await Promise.all([
+                    sairDeCena(primeiro.id, operacao === 'excluir'),
+                    sairDeCena(segundo.id, operacao !== 'alterar'),
+                ]);
+                const recusadas = resultados.filter((resultado) => resultado === null || resultado === false);
+                assert.equal(recusadas.length, 1, `${operacao}: exatamente uma das duas é recusada`);
 
-            const restantes = (await repositorio.listarAdministradoresAtivos()).map((linha) => linha.id);
-            assert.deepEqual(restantes.filter((id) => id === primeiro.id || id === segundo.id).length, 1, `${operacao}: sobra um administrador ativo`);
-            // Prepara a próxima rodada: os dois desta saem de cena (o que sobrou também), sem trava, só para limpar o terreno.
-            await banco.raw(
-                `
-                    UPDATE usuario
-                    SET
-                        ativo = false,
-                        updated_date = NOW()
-                    WHERE
-                        usuario.id = ANY (:ids)
-                `,
-                { ids: [primeiro.id, segundo.id] },
-            );
+                const restantes = (await repositorio.listarAdministradoresAtivos()).map((linha) => linha.id);
+                assert.equal(restantes.filter((id) => id === primeiro.id || id === segundo.id).length, 1, `${operacao}: sobra um administrador ativo`);
+                // Prepara a próxima rodada: o que sobrou desta sai de cena sem trava, só para limpar o terreno.
+                await inativar([primeiro.id, segundo.id]);
+            }
+        } finally {
+            if (criados.length > 0) {
+                await banco.raw(
+                    `
+                        DELETE FROM usuario
+                        WHERE
+                            usuario.id = ANY (:ids)
+                    `,
+                    { ids: criados },
+                );
+            }
+            for (const administrador of outrosAdministradores) {
+                await banco.raw(
+                    `
+                        UPDATE usuario
+                        SET
+                            ativo = true,
+                            updated_date = :updatedDate
+                        WHERE
+                            usuario.id = :id
+                            AND usuario.is_deleted = false
+                    `,
+                    { id: administrador.id, updatedDate: administrador.updatedDate },
+                );
+            }
         }
-    } finally {
-        if (criados.length > 0) {
-            await banco.raw(
-                `
-                    DELETE FROM usuario
-                    WHERE
-                        usuario.id = ANY (:ids)
-                `,
-                { ids: criados },
-            );
-        }
-        await reativar(outrosAdministradores);
-    }
+    });
 });

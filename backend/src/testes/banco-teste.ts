@@ -88,3 +88,29 @@ export function testarComBanco(
     }
     test(nome, opcoes, () => executarIsolado(corpo));
 }
+
+/**
+ * Trava de teste (advisory lock do PostgreSQL) para quem grava de verdade nos administradores do banco de teste (task 429: o teste de
+ * corrida inativa os administradores existentes por um instante). Quem lê a linha inteira de um administrador e a compara pede a trava
+ * compartilhada dentro da própria transação; o teste que grava segura a exclusiva até restaurar tudo. Os arquivos rodam em paralelo.
+ */
+const CHAVE_DOS_ADMINISTRADORES_GRAVADOS = 429_001;
+
+/** Dentro da transação do teste: espera quem estiver gravando nos administradores e impede que comece até o rollback. */
+export async function reservarLeituraDosAdministradores(conexao: ConexaoTeste): Promise<void> {
+    await conexao.raw(`
+        SELECT
+            pg_advisory_xact_lock_shared(:chave)
+    `, { chave: CHAVE_DOS_ADMINISTRADORES_GRAVADOS });
+}
+
+/** Roda `corpo` com a trava exclusiva, segurada numa conexão própria do pool até `corpo` terminar. */
+export async function comAdministradoresGravadosReservados(corpo: () => Promise<void>): Promise<void> {
+    await obterConexaoBancoTeste().transaction(async (transacao) => {
+        await transacao.raw(`
+            SELECT
+                pg_advisory_xact_lock(:chave)
+        `, { chave: CHAVE_DOS_ADMINISTRADORES_GRAVADOS });
+        await corpo();
+    });
+}

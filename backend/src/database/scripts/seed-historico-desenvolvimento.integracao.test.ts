@@ -1,10 +1,12 @@
 import * as assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { testarComBanco } from '../../testes/banco-teste';
+import { reservarLeituraDosAdministradores, testarComBanco } from '../../testes/banco-teste';
 import { semearHistorico } from './seed-historico-desenvolvimento';
 
 testarComBanco('seed real: contagens, gestor preservado, repetição e períodos sem sobreposição', async (conexao) => {
+    // O gestor.inicial é administrador: o teste de corrida da task 429 o inativa por um instante; a comparação abaixo espera por ele.
+    await reservarLeituraDosAdministradores(conexao);
     const gestorAntes = await conexao.raw(`
         SELECT
             *

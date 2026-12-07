@@ -353,8 +353,9 @@ export class UsuarioRepository extends BaseRepository<Usuario> {
     }
 
     /**
-     * Trava (`FOR UPDATE`) as linhas dos administradores ativos até o fim da transação e diz se o usuário pode sair de cena: ele não é um
-     * deles, ou há outro. Uma segunda transação que tire outro administrador espera aqui e, ao seguir, já não conta o que a primeira tirou.
+     * Trava (`FOR NO KEY UPDATE`) as linhas dos administradores ativos até o fim da transação e diz se o usuário pode sair de cena: ele não
+     * é um deles, ou há outro. Uma segunda transação que tire outro administrador espera aqui e, ao seguir, já não conta o que a primeira
+     * tirou. `NO KEY` não briga com a checagem de chave estrangeira de quem grava linhas que apontam para um administrador.
      */
     private async travarPermanenciaDeAdministradorAtivo(dto: UsuarioRecuperarDto, transacao: Knex.Transaction): Promise<boolean> {
         const administradoresAtivos = await this.executarConsulta<{ id: number }>(
@@ -377,7 +378,7 @@ export class UsuarioRepository extends BaseRepository<Usuario> {
                     AND usuario.is_deleted = false
                 ORDER BY
                     usuario.id
-                FOR UPDATE OF
+                FOR NO KEY UPDATE OF
                     usuario
             `,
             { tipo: TipoUsuarioEnum.ADMINISTRADOR },

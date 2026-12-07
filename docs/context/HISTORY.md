@@ -12,6 +12,35 @@
 
 ---
 
+## 2026-12-07 — Tasks 422, 427 e 429: login, justificativa de ponto e último administrador
+
+O autor pediu as correções de segurança primeiro (triagem do backlog nesta data). Três specs da guarda-chuva
+`requisicoes-e-permissoes-correcoes.spec.md`, todas backend e sem migration:
+
+- **422 (A-129):** `AutenticacaoService.validarCredenciais` confere a senha antes de tudo. Login inexistente compara contra
+  `HASH_DE_LOGIN_INEXISTENTE` (gerado no carregamento, custo 10 como os do `UsuarioService`), então custa o mesmo bcrypt; o inativo com
+  senha errada recebe "Usuário ou senha incorretos" e conta como falha no limite da 421. "Usuário inativo" só sai com a senha certa.
+- **427 (A-134):** `PontoJustificativaService.recuperarUsuarioJustificavel` é a regra única: alvo existe (404), não é quem pede, atua
+  como desenvolvedor (desenvolvedor ou auxiliar) e está ativo. `criar` passa por ela; a ferramenta `propor_justificar_ponto` passou a
+  usá-la (injeta a service no lugar do `UsuarioService`) e a cópia "só de outra pessoa" saiu da ferramenta e do executor.
+- **429 (A-136):** `UsuarioRepository.alterarPreservandoAdministradorAtivo` e `excluirPreservandoAdministradorAtivo` travam os
+  administradores ativos (`SELECT ... FOR NO KEY UPDATE OF usuario`, ordenado por id) e gravam na mesma transação, devolvendo `null`/`false`
+  sem gravar quando tirariam o último; a service responde com a mesma mensagem de antes. `executarSoftDelete` da `BaseRepository` aceita
+  uma transação opcional (consumidores existentes não mudam). A conferência em memória da service (`validarPermanenciaDeAdministradorAtivo`)
+  ficou de propósito: responde cedo e mantém a ordem das mensagens (a guarda antes da checagem de execuções, teste existente); a
+  gravação sob trava é a garantia. `UsuarioRepository.excluir` ficou sem uso em produção (só testes).
+
+Testes: backend unitário 1908/1908 (novos: inativo com senha errada igual a credencial errada, bcrypt rodando para login inexistente;
+recusas da justificativa por próprio, gestor, administrador e inativo, e o auxiliar aceito; recusa da gravação sob trava). Integração
+553/553 com o teste novo de corrida real (duas conexões, nas combinações alterar, excluir e misturada): **sem a trava ele reprova** (3 de
+3 rodadas e de novo após a revisão), com ela passa. Build do backend verde; `lint:tudo` sem erros.
+
+Revisão independente (agente `revisor`): nada em produção; apontou que o teste de corrida, por gravar de verdade, podia colidir logins com
+as fábricas de outros arquivos paralelos e alterar o `gestor.inicial` no meio da comparação do teste do seed (e não devolvia o
+`updated_date` original), e que `FOR UPDATE` brigaria com a checagem de FK de quem insere linhas apontando para um administrador (risco de
+deadlock). Corrigido: logins próprios, restauração exata, trava de teste por advisory lock (`banco-teste.ts`:
+`comAdministradoresGravadosReservados` / `reservarLeituraDosAdministradores`, usada pelo teste do seed) e `FOR NO KEY UPDATE`.
+
 ## 2026-12-01 — Task 500, ajuste: "Vista por" só com os checks e painel com avatar
 
 A pedido do autor, depois de ver a primeira versão: o rodapé deixa de escrever "Vista por N de M" / "Vista por todos" e mostra só os dois
