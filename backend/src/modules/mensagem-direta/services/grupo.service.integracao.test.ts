@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AutorMensagemDiretaEnum, MensagemDiretaEventoPublicarDto, montarConversaGrupoId } from '@project20/shared';
+import { AutorMensagemDiretaEnum, MensagemDiretaEventoPublicarDto, montarConversaGrupoId, SincronizacaoMotivoMensagemDiretaEnum } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
 import { ResourceNotFoundException } from '../../../core/exceptions/resource-not-found.exception';
 import { UnauthorizedAccessException } from '../../../core/exceptions/unauthorized-access.exception';
@@ -101,7 +101,7 @@ testarComBanco('criarGrupo: o criador vira membro, os convidados entram, a mensa
 
     const sincronizados = eventos.find((evento) => evento.evento.tipo === 'SINCRONIZAR');
     assert.deepEqual([...sincronizados!.usuarioIds].sort(), [ana.id, bruno.id, carla.id].sort());
-    assert.deepEqual(sincronizados!.evento, { tipo: 'SINCRONIZAR', conversaId: criado.conversaId });
+    assert.deepEqual(sincronizados!.evento, { tipo: 'SINCRONIZAR', conversaId: criado.conversaId, motivo: SincronizacaoMotivoMensagemDiretaEnum.GRUPO });
     assert.ok(eventos.some((evento) => evento.evento.tipo === 'MENSAGEM'));
 });
 

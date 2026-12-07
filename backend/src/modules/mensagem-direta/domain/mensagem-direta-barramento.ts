@@ -1,4 +1,4 @@
-import { MensagemDiretaEventoDto } from '@project20/shared';
+import { MensagemDiretaEventoDto, SincronizacaoMotivoMensagemDiretaEnum } from '@project20/shared';
 
 /**
  * O que trafega entre as instâncias da API (task 209). Dois tipos:
@@ -79,7 +79,7 @@ export function prepararParaNotify(mensagem: MensagemDoBarramento): string {
         const resumida = codificarMensagemDoBarramento({
             tipo: 'ENTREGA',
             usuarioIds: mensagem.usuarioIds,
-            evento: { tipo: 'SINCRONIZAR', conversaId: mensagem.evento.mensagem.conversaId },
+            evento: { tipo: 'SINCRONIZAR', conversaId: mensagem.evento.mensagem.conversaId, motivo: SincronizacaoMotivoMensagemDiretaEnum.TUDO },
         });
         if (Buffer.byteLength(resumida, 'utf8') <= LIMITE_DO_NOTIFY_EM_BYTES) return resumida;
     }

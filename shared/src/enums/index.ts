@@ -26,6 +26,7 @@ export * from './grupo-resumo-ia-destino.enum';
 export * from './posicao-barra-chat.enum';
 export * from './posicao-popup-chat.enum';
 export * from './referencia-mensagem-direta.enum';
+export * from './sincronizacao-motivo-mensagem-direta.enum';
 export * from './trecho-diff-tipo.enum';
 export * from './proposta-ia-grupo-situacao.enum';
 export * from './proposta-ia-nivel.enum';

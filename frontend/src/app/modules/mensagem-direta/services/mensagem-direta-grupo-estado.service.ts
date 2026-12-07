@@ -1,6 +1,16 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { AutorMensagemDiretaEnum, GrupoResumoDto, MensagemDiretaResumoDto, ReacaoMensagemDiretaDto, ReferenciaMensagemDto, podeEditarMensagemDireta, trechoDaMensagemDireta } from '@project20/shared';
+import {
+    AutorMensagemDiretaEnum,
+    GrupoResumoDto,
+    MensagemDiretaResumoDto,
+    ReacaoMensagemDiretaDto,
+    ReferenciaMensagemDto,
+    SincronizacaoMotivoMensagemDiretaEnum,
+    montarConversaGrupoId,
+    podeEditarMensagemDireta,
+    trechoDaMensagemDireta,
+} from '@project20/shared';
 import { UsuarioSessaoService } from '../../../core/services/usuario-sessao.service';
 import {
     GrupoNaLista,
@@ -14,6 +24,7 @@ import {
 } from '../utils/grupo.util';
 import { mencionaTodosNoTexto } from '../utils/compositor.util';
 import { aplicarReacoesNaMensagem } from '../utils/reacoes.util';
+import { EcoEsperado, consumirEco, desistirDoEco, esperarEco } from '../utils/sincronizacao.util';
 import {
     MensagemNaConversa,
     VALIDADE_DO_DIGITANDO_MS,
@@ -112,6 +123,8 @@ export class MensagemDiretaGrupoEstadoService {
     private pendentes = new Map<number, MensagemNaConversa[]>();
     /** Só a resposta da chamada mais recente de cada tipo vale, e nenhuma vale depois do `limpar()` (a sessão trocou). */
     private geracaoDaSessao = 0;
+    /** Os `SINCRONIZAR` que esta aba espera da própria mudança (task 415): a resposta HTTP já foi aplicada, e o eco não relê nada. */
+    private ecosEsperados: EcoEsperado[] = [];
     private geracaoDoGrupoAberto = 0;
 
     // ---------------------------------------------------------------------------
@@ -135,6 +148,7 @@ export class MensagemDiretaGrupoEstadoService {
     /** A sessão acabou: nada do usuário anterior fica. */
     limpar(): void {
         this.geracaoDaSessao++;
+        this.ecosEsperados = [];
         this.geracaoDoGrupoAberto++;
         this.grupos.set([]);
         this.fixadas.set([]);
@@ -186,7 +200,7 @@ export class MensagemDiretaGrupoEstadoService {
         this.grupoAberto.set(null);
     }
 
-    /** Relê a página mais nova do grupo aberto (abertura, "Tentar de novo", recuperação e `SINCRONIZAR`); as locais que não chegaram ficam. */
+    /** Relê a página mais nova do grupo aberto (abertura, "Tentar de novo", recuperação e `SINCRONIZAR` com motivo `TUDO`); as locais que não chegaram ficam. */
     async carregarGrupoAberto(): Promise<void> {
         const aberto = this.grupoAberto();
         if (!aberto) return;
@@ -231,17 +245,62 @@ export class MensagemDiretaGrupoEstadoService {
         }
     }
 
-    /** Fixa ou desafixa a mensagem e relê as fixadas. Devolve o motivo da recusa (por exemplo, o limite), ou `null` se deu certo. */
+    /**
+   * Fixa ou desafixa a mensagem e aplica a resposta nas fixadas, sem reler (task 415); o `SINCRONIZAR` que o servidor manda a todos os membros
+   * volta para esta aba como eco e é ignorado. Devolve o motivo da recusa (por exemplo, o limite), ou `null` se deu certo.
+   */
     async alternarFixada(grupoId: number, mensagemId: string): Promise<string | null> {
         const fixada = this.fixadas().some((item) => item.mensagem.mensagemId === mensagemId);
+        const conversaId = montarConversaGrupoId(grupoId);
+        const sessao = this.geracaoDaSessao;
+        this.esperarEcoDaPropriaMudanca(SincronizacaoMotivoMensagemDiretaEnum.FIXADAS, conversaId);
         try {
-            if (fixada) await firstValueFrom(this.api.desafixarMensagem(grupoId, mensagemId));
-            else await firstValueFrom(this.api.fixarMensagem(grupoId, mensagemId));
+            if (fixada) {
+                const resposta = await firstValueFrom(this.api.desafixarMensagem(grupoId, mensagemId));
+                if (!resposta.dados?.estavaFixada) this.desistirDoEco(SincronizacaoMotivoMensagemDiretaEnum.FIXADAS, conversaId);
+                if (sessao === this.geracaoDaSessao && this.grupoAberto()?.grupoId === grupoId) {
+                    this.fixadas.update((lista) => lista.filter((item) => item.mensagem.mensagemId !== mensagemId));
+                }
+            } else {
+                const resposta = await firstValueFrom(this.api.fixarMensagem(grupoId, mensagemId));
+                const dados = resposta.dados!;
+                if (dados.jaEstavaFixada) this.desistirDoEco(SincronizacaoMotivoMensagemDiretaEnum.FIXADAS, conversaId);
+                if (sessao === this.geracaoDaSessao && this.grupoAberto()?.grupoId === grupoId) {
+                    const nova: FixadaNoGrupo = { mensagem: normalizarMensagem(dados.fixada.mensagem), fixadaPorUsuarioId: dados.fixada.fixadaPorUsuarioId, fixadaDate: new Date(dados.fixada.fixadaDate) };
+                    this.fixadas.update((lista) => [nova, ...lista.filter((item) => item.mensagem.mensagemId !== nova.mensagem.mensagemId)]);
+                }
+            }
         } catch (erro) {
+            this.desistirDoEco(SincronizacaoMotivoMensagemDiretaEnum.FIXADAS, conversaId);
             return motivoDaRecusa(erro, fixada ? 'Não foi possível desafixar a mensagem' : 'Não foi possível fixar a mensagem');
         }
-        await this.carregarFixadas(grupoId);
         return null;
+    }
+
+    /**
+   * O `SINCRONIZAR` é o eco de uma mudança desta aba (task 415)? Se for, ele é consumido e o chamador não relê nada: a resposta HTTP já foi aplicada.
+   */
+    consumirEcoDaPropriaMudanca(evento: { conversaId: string | null; motivo: SincronizacaoMotivoMensagemDiretaEnum }): boolean {
+        const resultado = consumirEco(this.ecosEsperados, evento, Date.now());
+        this.ecosEsperados = resultado.ecos;
+        return resultado.eraEco;
+    }
+
+    private esperarEcoDaPropriaMudanca(motivo: SincronizacaoMotivoMensagemDiretaEnum, conversaId: string): void {
+        this.ecosEsperados = esperarEco(this.ecosEsperados, motivo, conversaId, Date.now());
+    }
+
+    private desistirDoEco(motivo: SincronizacaoMotivoMensagemDiretaEnum, conversaId: string): void {
+        this.ecosEsperados = desistirDoEco(this.ecosEsperados, motivo, conversaId);
+    }
+
+    /** Roda a mudança do grupo esperando o eco `GRUPO`; sem sucesso, desiste dele. */
+    private async mudarGrupoEsperandoEco(grupoId: number, mudanca: () => Promise<boolean>): Promise<boolean> {
+        const conversaId = montarConversaGrupoId(grupoId);
+        this.esperarEcoDaPropriaMudanca(SincronizacaoMotivoMensagemDiretaEnum.GRUPO, conversaId);
+        const mudou = await mudanca();
+        if (!mudou) this.desistirDoEco(SincronizacaoMotivoMensagemDiretaEnum.GRUPO, conversaId);
+        return mudou;
     }
 
     /** A busca dentro do grupo (sem acento, com "Com código"). Quem chama trata a falha. */
@@ -533,11 +592,17 @@ export class MensagemDiretaGrupoEstadoService {
             const resposta = await firstValueFrom(this.api.criar(novo));
             const criado = normalizarGrupo(resposta.dados!.grupo);
             this.grupos.update((lista) => [criado, ...lista.filter((grupo) => grupo.grupoId !== criado.grupoId)]);
+            // O id só vem na resposta: se o eco chegar antes dela, ele relê a lista uma vez, e o esperado vence sem uso (task 415).
+            this.esperarEcoDaPropriaMudanca(SincronizacaoMotivoMensagemDiretaEnum.GRUPO, criado.conversaId);
             return criado;
         });
     }
 
     async alterarGrupo(grupoId: number, alteracao: AlteracaoDoGrupo): Promise<boolean> {
+        return this.mudarGrupoEsperandoEco(grupoId, () => this.alterarGrupoSemEco(grupoId, alteracao));
+    }
+
+    private async alterarGrupoSemEco(grupoId: number, alteracao: AlteracaoDoGrupo): Promise<boolean> {
         const alterado = await this.operar('Não foi possível alterar o grupo. Tente de novo.', async () => {
             const resposta = await firstValueFrom(this.api.alterar(grupoId, alteracao));
             this.substituirNaLista(normalizarGrupo(resposta.dados!.grupo));
@@ -547,6 +612,10 @@ export class MensagemDiretaGrupoEstadoService {
     }
 
     async adicionarMembros(grupoId: number, usuarioIds: number[]): Promise<boolean> {
+        return this.mudarGrupoEsperandoEco(grupoId, () => this.adicionarMembrosSemEco(grupoId, usuarioIds));
+    }
+
+    private async adicionarMembrosSemEco(grupoId: number, usuarioIds: number[]): Promise<boolean> {
         const adicionado = await this.operar('Não foi possível adicionar as pessoas. Tente de novo.', async () => {
             const resposta = await firstValueFrom(this.api.adicionarMembros(grupoId, usuarioIds));
             this.substituirNaLista(normalizarGrupo(resposta.dados!.grupo));
@@ -557,6 +626,10 @@ export class MensagemDiretaGrupoEstadoService {
 
     /** Sai do grupo (o último a sair o encerra) e o tira da lista; `true` quando saiu. */
     async sairDoGrupo(grupoId: number): Promise<boolean> {
+        return this.mudarGrupoEsperandoEco(grupoId, () => this.sairDoGrupoSemEco(grupoId));
+    }
+
+    private async sairDoGrupoSemEco(grupoId: number): Promise<boolean> {
         const saiu = await this.operar('Não foi possível sair do grupo. Tente de novo.', async () => {
             await firstValueFrom(this.api.sair(grupoId));
             this.pendentes.delete(grupoId);

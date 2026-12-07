@@ -1,3 +1,4 @@
+import { SincronizacaoMotivoMensagemDiretaEnum } from '../../enums/sincronizacao-motivo-mensagem-direta.enum';
 import { MensagemDiretaResumoDto } from './MensagemDiretaResumoDto';
 import { ReacaoMensagemDiretaDto } from './ReacaoMensagemDiretaDto';
 
@@ -6,7 +7,7 @@ import { ReacaoMensagemDiretaDto } from './ReacaoMensagemDiretaDto';
  * O stream não é o histórico: ele só avisa. O que o cliente perde numa queda, ele recupera relendo a conversa (`SINCRONIZAR` pede isso).
  *
  * Grupos (task 246): os mesmos eventos valem para o grupo, identificado pelo `conversaId` `G<id do grupo>`, e chegam a todos os membros atuais.
- * `SINCRONIZAR` com `conversaId` de grupo pede para reler a lista de conversas e esse grupo (entrada, saída, nome, cor e emoji mudaram); quem saiu
+ * `SINCRONIZAR` com `conversaId` de grupo e motivo `GRUPO` pede para reler a lista de conversas (entrada, saída, nome, cor e emoji mudaram); quem saiu
  * também o recebe, para a lista perder o grupo.
  */
 export type MensagemDiretaEventoDto =
@@ -28,8 +29,11 @@ export type MensagemDiretaEventoDto =
   | { tipo: 'DIGITANDO'; conversaId: string; usuarioId: number }
   /** A IA começou a responder a um `@IA` da conversa (task 315). Efêmero: o fim é a `MENSAGEM` da resposta (ou a do sistema, na falha); o cliente o deixa expirar em 2 minutos. */
   | { tipo: 'IA_DIGITANDO'; conversaId: string }
-  /** Reler a conversa (ou todas, com `conversaId: null`): o evento não coube no barramento ou a API perdeu o fio. */
-  | { tipo: 'SINCRONIZAR'; conversaId: string | null }
+  /**
+   * Reler o que `motivo` mudou (task 415; `SincronizacaoMotivoMensagemDiretaEnum`): `TUDO` relê a conversa (ou todas, com `conversaId: null`) porque o evento
+   * não coube no barramento ou a API perdeu o fio; `LISTA` e `GRUPO` releem a lista de conversas; `FIXADAS`, as fixadas do grupo `conversaId`.
+   */
+  | { tipo: 'SINCRONIZAR'; conversaId: string | null; motivo: SincronizacaoMotivoMensagemDiretaEnum }
   | { tipo: 'BATIMENTO' }
   /** A API vai fechar o stream (deploy ou parada): reconecte. */
   | { tipo: 'ENCERRANDO' };

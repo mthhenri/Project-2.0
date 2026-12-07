@@ -1,7 +1,7 @@
 # 415-chat-evento-sincronizar-rele-so-o-que-mudou.spec.md
 
 > Task 87/158 da guarda-chuva `requisicoes-e-permissoes-correcoes.spec.md`. Origem: achados A-119, A-120, A-121 do dossiê `docs/specs/active/revisao-requisicoes-e-permissoes/DOSSIE.md`; auditoria anterior: R-13.
-> Severidade: Média. Área: frontend/mensagem-direta e backend/mensagem-direta. **Tem decisão do autor pendente** (seção própria): não implementar antes dela.
+> Severidade: Média. Área: frontend/mensagem-direta e backend/mensagem-direta. **Decisão do autor (2026-12-07): opção 1** (motivo no evento).
 
 ## Objetivo
 
@@ -58,7 +58,11 @@ Como observar: Abrir um grupo com histórico longo, rolar para cima até aparece
 
 Verificação na auditoria: código, por um auditor; arquivo e linha das evidências conferidos por script.
 
-## Decisão do autor pendente
+## Decisão do autor
+
+**2026-12-07: opção 1.** O `SINCRONIZAR` ganha `motivo` (`SincronizacaoMotivoMensagemDiretaEnum`: `TUDO`, `LISTA`, `GRUPO`, `FIXADAS`; `TUDO` é a releitura completa de antes, para a queda do fio e o evento que não coube no barramento). Os entregáveis 1 e 2 valem juntos.
+
+### Como estava antes da decisão
 
 A correção completa dá um motivo ao evento, que é contrato (`MensagemDiretaEventoDto`).
 
@@ -88,5 +92,5 @@ Qualquer outro achado do dossiê; cada um tem a sua spec.
 
 ## Dependências
 
-Decisão do autor acima.
+Decisão do autor acima (tomada).
 

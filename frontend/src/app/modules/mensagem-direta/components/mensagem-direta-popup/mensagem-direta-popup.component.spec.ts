@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AutorMensagemDiretaEnum, MensagemDiretaEventoDto, TipoUsuarioEnum } from '@project20/shared';
+import { AutorMensagemDiretaEnum, MensagemDiretaEventoDto, TipoUsuarioEnum, SincronizacaoMotivoMensagemDiretaEnum } from '@project20/shared';
 import { montarComponente, ComponenteMontado } from '../../../../../testes/montar-componente';
 import { esperarRequisicao, responderErro, responderSucesso } from '../../../../../testes/http-teste';
 import { digitarNaMensagem, esperarCampoDeMensagem, teclarNaMensagem } from '../../../../../testes/campo-mensagem';
@@ -275,6 +275,20 @@ describe('MensagemDiretaPopupComponent', () => {
         expect(tela.elemento.querySelectorAll('.avatar-usuario__presenca--online').length).toBe(1);
     });
 
+    it('SINCRONIZAR com motivo LISTA (as pessoas de uma demanda mudaram) relê só a lista, sem tocar na conversa aberta (task 415)', async () => {
+        await montar();
+        void estado.abrirConversa(9, 'Camila Duarte');
+        await tela.atualizar();
+        responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversa/9'), { mensagens: [resumoDaMensagem('antiga', 'Mensagem já carregada', 9)], proximoCursor: null, lidaAteDate: null });
+        await tela.atualizar();
+
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: null, motivo: SincronizacaoMotivoMensagemDiretaEnum.LISTA });
+        responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversas'), { conversas: [conversaDaLista(9, 'Camila Duarte')] });
+        await tela.atualizar();
+        tela.http.expectNone((requisicao) => requisicao.url.includes('/mensagem-direta/conversa/9') && requisicao.method === 'GET');
+        expect(texto()).toContain('Mensagem já carregada');
+    });
+
     it('SINCRONIZAR e a reconexão do stream releem a lista e a conversa aberta', async () => {
         await montar();
         void estado.abrirConversa(9, 'Camila Duarte');
@@ -282,7 +296,7 @@ describe('MensagemDiretaPopupComponent', () => {
         responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversa/9'), { mensagens: [], proximoCursor: null, lidaAteDate: null });
         await tela.atualizar();
 
-        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: '1-9' });
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: '1-9', motivo: SincronizacaoMotivoMensagemDiretaEnum.TUDO });
         responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversas'), { conversas: [conversaDaLista(9, 'Camila Duarte')] });
         responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversa/9'), {
             mensagens: [resumoDaMensagem('perdida', 'Mensagem que o stream perdeu', 9)], proximoCursor: null, lidaAteDate: null,

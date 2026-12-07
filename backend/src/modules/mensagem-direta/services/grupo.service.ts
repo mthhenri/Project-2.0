@@ -45,6 +45,7 @@ import {
     montarConversaGrupoId,
     normalizarCorAvatar,
     temPermissaoDeGestor,
+    SincronizacaoMotivoMensagemDiretaEnum,
 } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
 import { ResourceNotFoundException } from '../../../core/exceptions/resource-not-found.exception';
@@ -804,8 +805,8 @@ export class GrupoService {
         await this.eventosService.publicarParaUsuarios({ usuarioIds: destinatariosIds, evento: { tipo: 'MENSAGEM', mensagem: gravada.mensagem } });
     }
 
-    /** Pede aos clientes que releiam a lista (e o grupo): entrada, saída, nome, cor e emoji mudam o que está na tela. */
+    /** Pede aos clientes que releiam a lista (motivo `GRUPO`, task 415): entrada, saída, nome, cor e emoji mudam o que está na tela. */
     private async sincronizar(grupoId: number, usuarioIds: number[]): Promise<void> {
-        await this.eventosService.publicarParaUsuarios({ usuarioIds: [...new Set(usuarioIds)], evento: { tipo: 'SINCRONIZAR', conversaId: montarConversaGrupoId(grupoId) } });
+        await this.eventosService.publicarParaUsuarios({ usuarioIds: [...new Set(usuarioIds)], evento: { tipo: 'SINCRONIZAR', conversaId: montarConversaGrupoId(grupoId), motivo: SincronizacaoMotivoMensagemDiretaEnum.GRUPO } });
     }
 }

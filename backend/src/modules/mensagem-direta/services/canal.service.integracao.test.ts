@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AutorMensagemDiretaEnum, MensagemDiretaEventoPublicarDto, TipoGrupoEnum } from '@project20/shared';
+import { AutorMensagemDiretaEnum, MensagemDiretaEventoPublicarDto, TipoGrupoEnum, SincronizacaoMotivoMensagemDiretaEnum } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
 import { ResourceNotFoundException } from '../../../core/exceptions/resource-not-found.exception';
 import { UnauthorizedAccessException } from '../../../core/exceptions/unauthorized-access.exception';
@@ -85,7 +85,7 @@ testarComBanco('criarCanal da demanda: quem está nela abre, o nome é o da dema
     assert.equal(criado.grupo.leituraPorSupervisao, false);
     assert.equal(criado.grupo.ultimaMensagem?.autor, AutorMensagemDiretaEnum.SISTEMA);
     assert.match(criado.grupo.ultimaMensagem!.texto, /abriu o chat da demanda/);
-    assert.ok(eventos.some((evento) => evento.evento.tipo === 'SINCRONIZAR' && evento.usuarioIds.includes(bruno.id)), 'Bruno recebe o canal na lista sem recarregar');
+    assert.ok(eventos.some((evento) => evento.evento.tipo === 'SINCRONIZAR' && evento.evento.motivo === SincronizacaoMotivoMensagemDiretaEnum.GRUPO && evento.usuarioIds.includes(bruno.id)), 'Bruno recebe o canal na lista sem recarregar');
 });
 
 testarComBanco('criarCanal é idempotente: o segundo pedido (de outra pessoa) devolve o mesmo canal sem nova mensagem', async (conexao) => {

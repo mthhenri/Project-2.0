@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AutorMensagemDiretaEnum, TipoGrupoEnum, TipoUsuarioEnum } from '@project20/shared';
+import { AutorMensagemDiretaEnum, SincronizacaoMotivoMensagemDiretaEnum as Motivo, TipoGrupoEnum, TipoUsuarioEnum } from '@project20/shared';
 import { montarComponente, ComponenteMontado } from '../../../../../testes/montar-componente';
 import { esperarRequisicao, responderErro, responderSucesso } from '../../../../../testes/http-teste';
 import { digitarNaMensagem, esperarCampoDeMensagem, teclarNaMensagem } from '../../../../../testes/campo-mensagem';
@@ -280,11 +280,24 @@ describe('MensagemDiretaPopupComponent — grupos', () => {
         expect(avisos).toBe(1);
     });
 
-    it('SINCRONIZAR de um grupo relê a lista e o grupo aberto', async () => {
+    it('SINCRONIZAR com motivo GRUPO (nome, cor, membros) relê só a lista: o histórico do grupo aberto fica (task 415)', async () => {
         await montar();
         await abrirOGrupo();
         responderSucesso(esperarRequisicao(tela.http, 'PUT', '/mensagem-direta/grupo/7/leitura'), { grupoId: 7, conversaId: 'G7', lidaAteData: '2026-10-21T14:07:00.000Z' });
-        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7' });
+        await responderFixadas([]);
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.GRUPO });
+        responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversas'), { conversas: [], grupos: [grupoDaLista(7, 'Time renomeado')] });
+        await tela.atualizar();
+        expect(texto()).toContain('Time renomeado');
+        expect(texto()).toContain('Já subi o PR');
+        tela.http.expectNone((requisicao) => requisicao.url.includes('/grupo/7/mensagens') || requisicao.url.includes('/grupo/7/fixadas'));
+    });
+
+    it('SINCRONIZAR com motivo TUDO (o evento não coube no barramento) relê a lista e o grupo aberto', async () => {
+        await montar();
+        await abrirOGrupo();
+        responderSucesso(esperarRequisicao(tela.http, 'PUT', '/mensagem-direta/grupo/7/leitura'), { grupoId: 7, conversaId: 'G7', lidaAteData: '2026-10-21T14:07:00.000Z' });
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.TUDO });
         responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversas'), { conversas: [], grupos: [grupoDaLista(7, 'Time renomeado')] });
         responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/grupo/7/mensagens'), { grupoId: 7, mensagens: [mensagemDoGrupo('m9', 'depois do sincronizar', 9)], proximoCursor: null });
         await tela.atualizar();
@@ -339,7 +352,7 @@ describe('MensagemDiretaPopupComponent — grupos', () => {
         expect(texto()).toContain('Já subi o PR');
     });
 
-    it('fixar manda o pedido e relê as fixadas; fixar de uma mensagem já fixada desafixa', async () => {
+    it('fixar aplica a resposta sem reler, e o eco do próprio pedido não relê nada; fixar de uma mensagem já fixada desafixa (task 415)', async () => {
         await montar();
         await abrirOGrupo();
         await responderFixadas([]);
@@ -347,17 +360,38 @@ describe('MensagemDiretaPopupComponent — grupos', () => {
 
         const fixando = estado.grupoEstado.alternarFixada(7, 'm2');
         responderSucesso(esperarRequisicao(tela.http, 'POST', '/mensagem-direta/grupo/7/fixadas/m2'), { fixada: fixadaDoServidor('m2', 'Já subi o PR'), jaEstavaFixada: false });
-        await tela.atualizar();
-        await responderFixadas([fixadaDoServidor('m2', 'Já subi o PR')]);
         expect(await fixando).toBeNull();
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.FIXADAS });
+        await tela.atualizar();
         expect(texto()).toContain('Já subi o PR');
+        tela.http.expectNone((requisicao) => requisicao.url.includes('/grupo/7/fixadas') || requisicao.url.endsWith('/conversas') || requisicao.url.includes('/grupo/7/mensagens'));
 
         const desafixando = estado.grupoEstado.alternarFixada(7, 'm2');
         responderSucesso(esperarRequisicao(tela.http, 'DELETE', '/mensagem-direta/grupo/7/fixadas/m2'), { grupoId: 7, mensagemId: 'm2', estavaFixada: true });
-        await tela.atualizar();
-        await responderFixadas([]);
         expect(await desafixando).toBeNull();
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.FIXADAS });
+        await tela.atualizar();
         expect(tela.elemento.querySelector('.fixadas-grupo')).toBeNull();
+        tela.http.expectNone((requisicao) => requisicao.url.includes('/grupo/7/fixadas') || requisicao.url.endsWith('/conversas') || requisicao.url.includes('/grupo/7/mensagens'));
+
+        // Passado o eco, o mesmo evento é de outra pessoa e relê as fixadas.
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.FIXADAS });
+        await responderFixadas([fixadaDoServidor('f9', 'Fixada por outra pessoa')]);
+        expect(texto()).toContain('Fixada por outra pessoa');
+    });
+
+    it('fixar uma mensagem que já estava fixada não espera eco: o evento seguinte relê (task 415)', async () => {
+        await montar();
+        await abrirOGrupo();
+        await responderFixadas([]);
+        responderSucesso(esperarRequisicao(tela.http, 'PUT', '/mensagem-direta/grupo/7/leitura'), { grupoId: 7, conversaId: 'G7', lidaAteData: '2026-10-21T14:07:00.000Z' });
+
+        const fixando = estado.grupoEstado.alternarFixada(7, 'm2');
+        responderSucesso(esperarRequisicao(tela.http, 'POST', '/mensagem-direta/grupo/7/fixadas/m2'), { fixada: fixadaDoServidor('m2', 'Já subi o PR'), jaEstavaFixada: true });
+        expect(await fixando).toBeNull();
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.FIXADAS });
+        await responderFixadas([fixadaDoServidor('m2', 'Já subi o PR')]);
+        expect(estado.grupoEstado.fixadas()).toHaveLength(1);
     });
 
     it('o limite de fixadas devolve o motivo do servidor e não muda a faixa', async () => {
@@ -381,21 +415,20 @@ describe('MensagemDiretaPopupComponent — grupos', () => {
         await clicar('Desafixar a mensagem');
         responderSucesso(esperarRequisicao(tela.http, 'DELETE', '/mensagem-direta/grupo/7/fixadas/f1'), { grupoId: 7, mensagemId: 'f1', estavaFixada: true });
         await tela.atualizar();
-        await responderFixadas([]);
         expect(tela.elemento.querySelector('.fixadas-grupo')).toBeNull();
     });
 
-    it('SINCRONIZAR do grupo (alguém fixou ou desafixou) relê as fixadas', async () => {
+    it('SINCRONIZAR com motivo FIXADAS (alguém fixou ou desafixou) relê só as fixadas do grupo aberto (task 415)', async () => {
         await montar();
         await abrirOGrupo();
         await responderFixadas([]);
         responderSucesso(esperarRequisicao(tela.http, 'PUT', '/mensagem-direta/grupo/7/leitura'), { grupoId: 7, conversaId: 'G7', lidaAteData: '2026-10-21T14:07:00.000Z' });
 
-        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7' });
-        responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversas'), { conversas: [], grupos: [grupoDaLista(7, 'Time do backend')] });
-        responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/grupo/7/mensagens'), { grupoId: 7, mensagens: [mensagemDoGrupo('m9', 'oi', 9)], proximoCursor: null });
-        await tela.atualizar();
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G8', motivo: Motivo.FIXADAS });
+        tela.http.expectNone((requisicao) => requisicao.url.includes('/grupo/7/fixadas') || requisicao.url.endsWith('/conversas') || requisicao.url.includes('/grupo/7/mensagens'));
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.FIXADAS });
         await responderFixadas([fixadaDoServidor('f9', 'Fixada por outra pessoa')]);
+        tela.http.expectNone((requisicao) => requisicao.url.endsWith('/conversas') || requisicao.url.includes('/grupo/7/mensagens'));
 
         expect(texto()).toContain('Fixada por outra pessoa');
     });
@@ -418,9 +451,8 @@ describe('MensagemDiretaPopupComponent — grupos', () => {
         await montar();
         await abrirOGrupo();
         responderSucesso(esperarRequisicao(tela.http, 'PUT', '/mensagem-direta/grupo/7/leitura'), { grupoId: 7, conversaId: 'G7', lidaAteData: '2026-10-21T14:07:00.000Z' });
-        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7' });
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.GRUPO });
         responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversas'), { conversas: [], grupos: [] });
-        responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/grupo/7/mensagens'), { grupoId: 7, mensagens: [], proximoCursor: null });
         await tela.atualizar();
         expect(estado.visao()).toBe('LISTA');
         expect(estado.grupoEstado.grupoAberto()).toBeNull();
@@ -534,6 +566,39 @@ describe('MensagemDiretaPopupComponent — grupos', () => {
         await tela.atualizar();
         expect(estado.grupoEstado.grupos()[0].nome).toBe('Backend & amigos');
         expect(botao('Salvar alterações')?.disabled).toBe(true);
+    });
+
+    it('o eco GRUPO do próprio renomear não relê a lista; o seguinte, de outra pessoa, relê (task 415)', async () => {
+        await abrirDetalhes();
+        const campo = tela.elemento.querySelector<HTMLInputElement>('input[aria-label="Nome do grupo"]')!;
+        campo.value = 'Backend & amigos';
+        campo.dispatchEvent(new Event('input'));
+        await tela.atualizar();
+        await clicar('Salvar alterações');
+        responderSucesso(esperarRequisicao(tela.http, 'PATCH', '/mensagem-direta/grupo/7'), { grupo: grupoDaLista(7, 'Backend & amigos') });
+        await tela.atualizar();
+
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.GRUPO });
+        tela.http.expectNone((requisicao) => requisicao.url.endsWith('/conversas') || requisicao.url.includes('/grupo/7/mensagens'));
+
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.GRUPO });
+        responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversas'), { conversas: [], grupos: [grupoDaLista(7, 'Nome de outra pessoa')] });
+        await tela.atualizar();
+        expect(estado.grupoEstado.grupos()[0].nome).toBe('Nome de outra pessoa');
+    });
+
+    it('renomear recusado não espera eco: o evento seguinte relê a lista (task 415)', async () => {
+        await abrirDetalhes();
+        const campo = tela.elemento.querySelector<HTMLInputElement>('input[aria-label="Nome do grupo"]')!;
+        campo.value = 'Backend & amigos';
+        campo.dispatchEvent(new Event('input'));
+        await tela.atualizar();
+        await clicar('Salvar alterações');
+        responderErro(esperarRequisicao(tela.http, 'PATCH', '/mensagem-direta/grupo/7'), 400, 'Nome inválido');
+        await tela.atualizar();
+
+        eventos.ouvintes!.aoEvento({ tipo: 'SINCRONIZAR', conversaId: 'G7', motivo: Motivo.GRUPO });
+        responderSucesso(esperarRequisicao(tela.http, 'GET', '/mensagem-direta/conversas'), { conversas: [], grupos: [grupoDaLista(7, 'Time do backend')] });
     });
 
     it('trocar para a cor automática e tirar o emoji manda null', async () => {

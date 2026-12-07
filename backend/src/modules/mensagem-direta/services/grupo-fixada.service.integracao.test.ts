@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AutorMensagemDiretaEnum, LIMITE_DE_FIXADAS_DO_GRUPO, MensagemDiretaEventoPublicarDto, TipoGrupoEnum } from '@project20/shared';
+import { AutorMensagemDiretaEnum, LIMITE_DE_FIXADAS_DO_GRUPO, MensagemDiretaEventoPublicarDto, TipoGrupoEnum, SincronizacaoMotivoMensagemDiretaEnum } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
 import { ResourceNotFoundException } from '../../../core/exceptions/resource-not-found.exception';
 import { UnauthorizedAccessException } from '../../../core/exceptions/unauthorized-access.exception';
@@ -67,7 +67,7 @@ testarComBanco('qualquer membro fixa; a fixada volta com o texto e quem fixou; f
     assert.equal(fixada.jaEstavaFixada, false);
     assert.equal(fixada.fixada.mensagem.texto, 'Regras do deploy: sexta não');
     assert.equal(fixada.fixada.fixadaPorUsuarioId, bruno.id);
-    assert.ok(eventos.some((evento) => evento.evento.tipo === 'SINCRONIZAR' && evento.usuarioIds.includes(ana.id) && evento.usuarioIds.includes(bruno.id)), 'todos os membros relêem o grupo');
+    assert.ok(eventos.some((evento) => evento.evento.tipo === 'SINCRONIZAR' && evento.evento.motivo === SincronizacaoMotivoMensagemDiretaEnum.FIXADAS && evento.usuarioIds.includes(ana.id) && evento.usuarioIds.includes(bruno.id)), 'todos os membros relêem o grupo');
 
     const quantidadeDeEventos = eventos.length;
     const repetida = (await service.fixarMensagem({ grupoId: grupo.grupoId, mensagemId }, como(ana))).dados!;

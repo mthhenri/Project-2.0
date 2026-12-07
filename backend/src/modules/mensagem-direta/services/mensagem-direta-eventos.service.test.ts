@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { MensagemDiretaEventoDto } from '@project20/shared';
+import { MensagemDiretaEventoDto, SincronizacaoMotivoMensagemDiretaEnum } from '@project20/shared';
 import { PublicadorEmMemoria } from '../publicadores/publicador-em-memoria';
 import { MensagemDoBarramento } from '../domain/mensagem-direta-barramento';
 import { OuvinteDoBarramento, PublicadorDeEventosDiretos } from '../publicadores/publicador-de-eventos-diretos';
@@ -142,7 +142,7 @@ test('reconexão da escuta manda todos os clientes relerem tudo', async () => {
 
     ouvinte!.aoReconectar();
 
-    assert.deepEqual(ana.recebidos.at(-1), { tipo: 'SINCRONIZAR', conversaId: null });
+    assert.deepEqual(ana.recebidos.at(-1), { tipo: 'SINCRONIZAR', conversaId: null, motivo: SincronizacaoMotivoMensagemDiretaEnum.TUDO });
     await instancia.onModuleDestroy();
 });
 

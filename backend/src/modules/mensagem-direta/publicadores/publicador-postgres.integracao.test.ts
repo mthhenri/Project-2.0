@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { AutorMensagemDiretaEnum } from '@project20/shared';
+import { AutorMensagemDiretaEnum, SincronizacaoMotivoMensagemDiretaEnum } from '@project20/shared';
 import { ConfiguracaoBancoDados } from '../../../config/config.interface';
 import { encerrarConexaoBancoTeste, obterConexaoBancoTeste } from '../../../testes/banco-teste';
 import { lerConfiguracaoBancoTeste } from '../../../testes/configuracao-banco-teste';
@@ -72,7 +72,7 @@ test('a mensagem de 10.000 caracteres não cabe no NOTIFY: chega como SINCRONIZA
     try {
         await instancia.publicador.publicar(entrega('ç'.repeat(10_000)));
         await esperar(() => instancia.recebidas.length === 1, 'receber a referência');
-        assert.deepEqual(instancia.recebidas[0], { tipo: 'ENTREGA', usuarioIds: [4, 9], evento: { tipo: 'SINCRONIZAR', conversaId: '4-9' } });
+        assert.deepEqual(instancia.recebidas[0], { tipo: 'ENTREGA', usuarioIds: [4, 9], evento: { tipo: 'SINCRONIZAR', conversaId: '4-9', motivo: SincronizacaoMotivoMensagemDiretaEnum.TUDO } });
     } finally {
         await instancia.publicador.onModuleDestroy();
     }

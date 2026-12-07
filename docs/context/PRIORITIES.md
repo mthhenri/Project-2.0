@@ -38,7 +38,6 @@ Resolver depois do bloco "Agora", sem ordem entre si.
 - **P-023** — desfazer a entrada numa demanda sem outros membros é recusado. "Temos que resolver"; decidir antes se a recusa é o certo (2026-10-31).
 - **P-025** — conversas dos desenvolvedores: período e busca olham só uma janela do histórico. "Temos que ver, depois" (2026-10-31).
 - **P-043** — chat da IA: pergunta sem resposta, mas com custo registrado. "Temos que ver" (2026-10-31).
-- Spec **415** — `SINCRONIZAR` do chat relê só o que mudou. "Ajustar" (2026-12-07); falta o autor escolher entre motivo no evento (contrato) ou só o front.
 - Decisões de regra do autor para as specs do backlog (2026-12-07), a aplicar ao reescrever cada uma:
   **380** não existe mover entre projetos pelo sistema (é manual); **386** conexão entre projetos não; **403** plano arquivado é só leitura;
   **431** custo da estimativa visível a qualquer um; **435** manter como está (falha parcial é rara); **454** o desenvolvedor só altera a

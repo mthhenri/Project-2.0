@@ -34,6 +34,7 @@ import {
 } from '../utils/mensagem-direta.util';
 import { pareceCodigo } from '../utils/compositor.util';
 import { grupoIdDaConversa, nomeDoAutorNoGrupo, normalizarGrupo } from '../utils/grupo.util';
+import { decidirReleitura } from '../utils/sincronizacao.util';
 import { aplicarReacoesNaMensagem, textoDoAvisoDeReacao } from '../utils/reacoes.util';
 import { MensagemDiretaAvisosService } from './mensagem-direta-avisos.service';
 import { MensagemDiretaEventosService } from './mensagem-direta-eventos.service';
@@ -349,7 +350,7 @@ export class MensagemDiretaEstadoService {
     }
 
     /**
-   * Relê a página mais nova da conversa aberta (abertura, "Tentar de novo", recuperação e `SINCRONIZAR`). As mensagens do servidor são
+   * Relê a página mais nova da conversa aberta (abertura, "Tentar de novo", recuperação e `SINCRONIZAR` com motivo `TUDO`). As mensagens do servidor são
    * **substituídas** pela página nova (se chegaram mais mensagens que uma página enquanto o stream estava fora, ficar com as antigas deixaria
    * um buraco no meio); as locais ainda não enviadas ficam.
    */
@@ -763,16 +764,27 @@ export class MensagemDiretaEstadoService {
                 break;
             }
             case 'SINCRONIZAR':
-                void this.carregarConversas();
-                if (evento.conversaId === null || this.conversaAberta()?.conversaId === evento.conversaId) void this.carregarConversaAberta();
-                // Entrada, saída, nome, cor e emoji do grupo: a lista já foi pedida acima; o grupo aberto relê as mensagens (as do sistema chegam por `MENSAGEM`).
-                if (evento.conversaId === null || this.grupoEstado.grupoAberto()?.conversaId === evento.conversaId) void this.grupoEstado.carregarGrupoAberto();
+                this.sincronizar(evento);
                 break;
             case 'BATIMENTO':
             case 'ENCERRANDO':
                 // O batimento só mantém a conexão; o `ENCERRANDO` é seguido do fim do stream, e o serviço do stream reconecta.
                 break;
         }
+    }
+
+    /**
+   * Relê só o que o motivo do `SINCRONIZAR` mudou (task 415; `decidirReleitura`): só `TUDO` troca as mensagens da conversa aberta pela página mais
+   * nova. O eco de uma mudança desta aba, cuja resposta já foi aplicada, não relê nada.
+   */
+    private sincronizar(evento: Extract<MensagemDiretaEventoDto, { tipo: 'SINCRONIZAR' }>): void {
+        if (this.grupoEstado.consumirEcoDaPropriaMudanca(evento)) return;
+        const releitura = decidirReleitura(evento, { conversaAbertaId: this.conversaAberta()?.conversaId ?? null, grupoAbertoId: this.grupoEstado.grupoAberto()?.conversaId ?? null });
+        if (releitura.lista) void this.carregarConversas();
+        if (releitura.conversaAberta) void this.carregarConversaAberta();
+        if (releitura.grupoAberto) void this.grupoEstado.carregarGrupoAberto();
+        const grupoId = grupoIdDaConversa(evento.conversaId);
+        if (releitura.fixadas && grupoId !== null) void this.grupoEstado.carregarFixadas(grupoId);
     }
 
     /** O stream voltou depois de uma queda: relê o que a tela mostra. */

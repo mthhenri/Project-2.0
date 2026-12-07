@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { AutorMensagemDiretaEnum, MensagemDiretaEventoDto, MensagemDiretaResumoDto } from '@project20/shared';
+import { AutorMensagemDiretaEnum, MensagemDiretaEventoDto, MensagemDiretaResumoDto, SincronizacaoMotivoMensagemDiretaEnum } from '@project20/shared';
 import { ConexoesDeEventosDiretos } from './conexoes-de-eventos-diretos';
 import {
     codificarMensagemDoBarramento,
@@ -50,7 +50,7 @@ test('barramento: a EDICAO volta com as duas datas como Date (envio e edição);
 test('barramento: a EDICAO de texto grande demais para o NOTIFY vira SINCRONIZAR da conversa, como a mensagem nova', () => {
     const grande: MensagemDoBarramento = { tipo: 'ENTREGA', usuarioIds: [4, 9], evento: { tipo: 'EDICAO', mensagem: mensagem('x'.repeat(9_000)) } };
     const preparada = decodificarMensagemDoBarramento(prepararParaNotify(grande));
-    assert.deepEqual(preparada, { tipo: 'ENTREGA', usuarioIds: [4, 9], evento: { tipo: 'SINCRONIZAR', conversaId: '4-9' } });
+    assert.deepEqual(preparada, { tipo: 'ENTREGA', usuarioIds: [4, 9], evento: { tipo: 'SINCRONIZAR', conversaId: '4-9', motivo: SincronizacaoMotivoMensagemDiretaEnum.TUDO } });
 });
 
 test('barramento: a REACAO passa como está (emoji composto inteiro) e cabe no NOTIFY', () => {
@@ -66,7 +66,7 @@ test('barramento: LEITURA volta com Date; os eventos sem data e a PRESENCA passa
     assert.deepEqual(decodificarMensagemDoBarramento(codificarMensagemDoBarramento(leitura)), leitura);
 
     const eventos: MensagemDiretaEventoDto[] = [
-        { tipo: 'SINCRONIZAR', conversaId: null },
+        { tipo: 'SINCRONIZAR', conversaId: null, motivo: SincronizacaoMotivoMensagemDiretaEnum.TUDO },
         { tipo: 'PRESENCA', usuarioId: 4, online: true },
         { tipo: 'DIGITANDO', conversaId: '4-9', usuarioId: 4 },
         { tipo: 'BATIMENTO' },
@@ -96,7 +96,7 @@ test('prepararParaNotify: a mensagem que cabe vai inteira; a que passa de 7.500 
     const grande: MensagemDoBarramento = { tipo: 'ENTREGA', usuarioIds: [4, 9], evento: { tipo: 'MENSAGEM', mensagem: mensagem('ç'.repeat(10_000)) } };
     const carga = prepararParaNotify(grande);
     assert.ok(Buffer.byteLength(carga, 'utf8') <= LIMITE_DO_NOTIFY_EM_BYTES);
-    assert.deepEqual(decodificarMensagemDoBarramento(carga), { tipo: 'ENTREGA', usuarioIds: [4, 9], evento: { tipo: 'SINCRONIZAR', conversaId: '4-9' } });
+    assert.deepEqual(decodificarMensagemDoBarramento(carga), { tipo: 'ENTREGA', usuarioIds: [4, 9], evento: { tipo: 'SINCRONIZAR', conversaId: '4-9', motivo: SincronizacaoMotivoMensagemDiretaEnum.TUDO } });
 });
 
 test('prepararParaNotify: o limite é em BYTES (acento conta dois), e o que não pode encolher é erro', () => {

@@ -12,6 +12,28 @@
 
 ---
 
+## 2026-12-07 — Task 415: o `SINCRONIZAR` do chat entre colaboradores diz o motivo e o cliente relê só o que mudou
+
+O autor escolheu a opção 1 (motivo no evento, contrato). `MensagemDiretaEventoDto` ganhou `motivo` no `SINCRONIZAR`
+(`SincronizacaoMotivoMensagemDiretaEnum`, novo no `shared`): `TUDO` (a escuta caiu e voltou, ou a mensagem não coube no `NOTIFY`: a releitura
+completa de antes), `LISTA` (pessoas de uma demanda, `CanalMembrosObservadorService`), `GRUPO` (criar, renomear, cor, emoji, membros, sair,
+canal criado: `GrupoService.sincronizar`) e `FIXADAS` (`GrupoFixadaService`). Os quatro valores seguem os três que o autor citou na opção
+(fixadas, lista, grupo) mais o `TUDO`, que já existia como comportamento. No front, `utils/sincronizacao.util.ts` decide o que reler
+(`LISTA`/`GRUPO`: só a lista, já que nome, cor e membros vêm dela e a mensagem do sistema chega por `MENSAGEM`; `FIXADAS`: só as fixadas do
+grupo aberto; só `TUDO` troca as mensagens pela página mais nova) e guarda o eco esperado da própria mudança por até 10 s. Fixar e desafixar
+aplicam a resposta do `POST`/`DELETE` sem reler; renomear, adicionar, sair e criar esperam o eco `GRUPO` (no criar, o id só vem na resposta:
+se o eco chegar antes, relê a lista uma vez). Recusa, falha ou "já estava fixada" desistem do eco, e o evento seguinte relê.
+
+Testes: shared 373/373; backend da mensagem-direta 285/285 unitários e 88/88 de integração (o teste do canal esperava `LISTA` e o canal
+criado publica `GRUPO`; corrigido o teste); frontend 3043/3043, 13 novos (util 8; popup: `GRUPO` só lista e o histórico fica, `TUDO` relê
+tudo, `FIXADAS` só fixadas e só do grupo aberto, eco do fixar e do renomear, sem eco quando já estava fixada ou o renomear é recusado,
+`LISTA` sem tocar na conversa aberta); contraprova: com os services de estado anteriores, 7 dos testes novos reprovam. Builds verdes,
+`lint:tudo` sem erros. Ao vivo nos 5 formatos e dois temas, duas sessões no mesmo grupo com 70 mensagens: o gestor fixa e faz só o `POST`;
+o dev.teste, que rolou até a primeira mensagem, faz só `GET .../fixadas` e continua com a página antiga carregada. Contraprova ao vivo
+com o front anterior: o gestor relia fixadas, lista, mensagens e fixadas de novo; o dev.teste relia lista, mensagens e fixadas e perdia a
+página antiga. Relatório em `docs/specs/done/415-chat-evento-sincronizar-rele-so-o-que-mudou/verificacao.md`. O Docker caiu no meio da
+sessão (banco e servidores de dev); foi religado e as suítes de integração rodaram depois.
+
 ## 2026-12-07 — Tasks 383, 365, 369, 395, 336 e 451: permissões de proposta e demanda pai, check-in e "Minhas demandas" sem consultas repetidas
 
 Itens da guarda-chuva `requisicoes-e-permissoes-correcoes.spec.md` que o autor mandou ajustar/tratar (PRIORITIES "Em seguida").

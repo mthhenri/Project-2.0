@@ -13,6 +13,7 @@ import {
     LIMITE_DE_FIXADAS_DO_GRUPO,
     StandardResponse,
     montarConversaGrupoId,
+    SincronizacaoMotivoMensagemDiretaEnum,
 } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
 import { ResourceNotFoundException } from '../../../core/exceptions/resource-not-found.exception';
@@ -27,7 +28,7 @@ import { GrupoService } from './grupo.service';
 /**
  * Mensagens fixadas e busca dentro de um grupo ou canal (task 250). Qualquer **membro** fixa e desafixa (no canal, quem é membro pela regra do canal; o gestor
  * que só lê por tipo não fixa, mas vê as fixadas); há um limite por grupo; fixar de novo a mesma mensagem não faz nada. Fixar e desafixar pedem aos membros
- * que releiam o grupo (`SINCRONIZAR`, sem evento novo) e não geram mensagem do sistema. A busca é **só do grupo pedido** e só de membro: o armazenamento
+ * que releiam as fixadas (`SINCRONIZAR` com motivo `FIXADAS`, task 415) e não geram mensagem do sistema. A busca é **só do grupo pedido** e só de membro: o armazenamento
  * recebe o grupo e a opção de não olhar as conversas um a um, então nada de outro grupo ou conversa vaza.
  */
 @Injectable()
@@ -111,6 +112,6 @@ export class GrupoFixadaService {
     }
 
     private async sincronizar(grupoId: number, membrosIds: number[]): Promise<void> {
-        await this.eventosService.publicarParaUsuarios({ usuarioIds: [...new Set(membrosIds)], evento: { tipo: 'SINCRONIZAR', conversaId: montarConversaGrupoId(grupoId) } });
+        await this.eventosService.publicarParaUsuarios({ usuarioIds: [...new Set(membrosIds)], evento: { tipo: 'SINCRONIZAR', conversaId: montarConversaGrupoId(grupoId), motivo: SincronizacaoMotivoMensagemDiretaEnum.FIXADAS } });
     }
 }

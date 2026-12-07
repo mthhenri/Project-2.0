@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { MensagemDiretaEventoPublicarDto } from '@project20/shared';
+import { MensagemDiretaEventoPublicarDto, SincronizacaoMotivoMensagemDiretaEnum } from '@project20/shared';
 import { JwtPayload } from '../../autenticacao/domain/interfaces/jwt-payload.interface';
 import { UsuarioRepository } from '../../usuario/repositories/usuario.repository';
 import { ConexaoDeEventosDiretos, ConexoesDeEventosDiretos } from '../domain/conexoes-de-eventos-diretos';
@@ -126,7 +126,7 @@ export class MensagemDiretaEventosService implements OnModuleInit, OnModuleDestr
     }
 
     private aoReconectar(): void {
-        this.conexoes.entregarATodos({ tipo: 'SINCRONIZAR', conversaId: null });
+        this.conexoes.entregarATodos({ tipo: 'SINCRONIZAR', conversaId: null, motivo: SincronizacaoMotivoMensagemDiretaEnum.TUDO });
         void this.publicarSemFalhar({ tipo: 'PRESENCA', instanciaId: this.instanciaId, usuarioIds: this.conexoes.usuariosConectados() });
     }
 

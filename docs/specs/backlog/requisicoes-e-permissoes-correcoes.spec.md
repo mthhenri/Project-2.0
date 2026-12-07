@@ -36,7 +36,6 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | **403** | Plano arquivado: continua editável e publicável? |
 | **412** | Demandas: voltar a uma demanda vista e trocar de modo refazem a carga inteira |
 | **414** | Demandas: gravar membros numa requisição só |
-| **415** | Chat: o evento `SINCRONIZAR` deixa de ser "relê tudo" |
 | **430** | Calendário: a leitura dos dias não úteis é aberta a todos? |
 | **431** | Custo estimado do resumo do grupo mostra o preço do modelo a qualquer membro |
 | **433** | Ativar ou restaurar prompt e alterar preço: registrar qual administrador fez |
@@ -178,7 +177,7 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 
 | Task | Severidade | Área | Entrega | Achados | Decisão |
 |---|---|---|---|---|---|
-| **415** | Média | frontend/mensagem-direta e backend/mensagem-direta | Chat: o evento `SINCRONIZAR` deixa de ser "relê tudo" | A-119, A-120, A-121 | pendente |
+| **415** | Média | frontend/mensagem-direta e backend/mensagem-direta | Chat: o evento `SINCRONIZAR` deixa de ser "relê tudo" | A-119, A-120, A-121 | decidida e feita |
 | **416** | Baixa | frontend/mensagem-direta | Chat: abrir conversa ou grupo sem não lidas não envia `PUT` de leitura | A-122 | — |
 | **417** | Baixa | frontend/mensagem-direta | Chat: primeira mensagem e "Criar chat" atualizam a lista pela resposta, sem recarregá-la | A-123, A-124 | — |
 | **418** | Baixa | frontend/mensagem-direta | Chat: `GET /mensagem-direta/pessoas` não se repete a cada diálogo | A-125 | — |
