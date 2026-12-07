@@ -2,6 +2,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AutorMensagemDiretaEnum, EstadoIaEnum, GrupoResumoIaDestinoEnum, LINHA_DE_RESUMO_POR_IA, MensagemDiretaEventoPublicarDto, StatusPropostaIaEnum, TipoGrupoEnum, TipoPropostaIaEnum, TRECHO_DE_CODIGO_OMITIDO } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
+import { ConflictException } from '../../../core/exceptions/conflict.exception';
 import { UnauthorizedAccessException } from '../../../core/exceptions/unauthorized-access.exception';
 import { AtividadeRepository } from '../../atividade/repositories/atividade.repository';
 import { DemandaRepository } from '../../demanda/repositories/demanda.repository';
@@ -271,6 +272,35 @@ testarComBanco('pedir a proposta de novo recusa a anterior ainda pendente: só a
     assert.equal((await propostas.recuperarPorId(segunda.propostaId))!.status, StatusPropostaIaEnum.PENDENTE);
     assert.equal((await resumos.recuperarResumo({ resumoId: criado.resumoId, grupoId: canal.grupoId }))!.propostaIaId, segunda.propostaId);
     assert.equal(await resumos.validarVinculoComProposta({ id: segunda.propostaId }), true);
+});
+
+testarComBanco('dois pedidos de gravar o mesmo resumo ao mesmo tempo não deixam proposta solta: só a ligada ao resumo fica pendente (P-108)', async (conexao) => {
+    const { service, grupoService, armazenamento, resumos } = montar(conexao);
+    const { ana, raiz } = await cenario(conexao);
+    const canal = (await grupoService.criarCanal(demanda(raiz.id), como(ana))).dados!.grupo;
+    await escrever(armazenamento, canal.grupoId, ana.id, 'conversa');
+    const criado = (await service.resumir({ grupoId: canal.grupoId, ...periodoAberto, enviaCodigo: false }, como(ana))).dados!;
+
+    const pedido = () => service.criarProposta({ grupoId: canal.grupoId, resumoId: criado.resumoId, texto: criado.texto }, como(ana));
+    const resultados = await Promise.allSettled([pedido(), pedido()]);
+    for (const resultado of resultados) {
+        if (resultado.status === 'rejected') assert.ok(resultado.reason instanceof ConflictException, String(resultado.reason));
+    }
+
+    const ligada = (await resumos.recuperarResumo({ resumoId: criado.resumoId, grupoId: canal.grupoId }))!.propostaIaId;
+    const pendentes = await conexao.raw(`
+        SELECT
+            proposta_ia.id
+        FROM
+            proposta_ia
+            JOIN tipo_proposta_ia_status ON tipo_proposta_ia_status.id = proposta_ia.tipo_proposta_ia_status_id
+            AND tipo_proposta_ia_status.is_deleted = false
+        WHERE
+            proposta_ia.usuario_id = :usuarioId
+            AND tipo_proposta_ia_status.codigo = 'PENDENTE'
+            AND proposta_ia.is_deleted = false
+    `, { usuarioId: ana.id });
+    assert.deepEqual(pendentes.rows.map((linha: { id: number }) => linha.id), [ligada]);
 });
 
 testarComBanco('canal de projeto: a demanda de destino é obrigatória e precisa ser do projeto e editável por quem pede', async (conexao) => {

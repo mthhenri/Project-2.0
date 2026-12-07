@@ -12,6 +12,20 @@
 
 ---
 
+## 2026-12-07 — P-108: dois pedidos de gravar o mesmo resumo do grupo não deixam mais proposta solta
+
+Achado da revisão da task 365 (deduzido do código): `GrupoResumoIaService.criarProposta` lia `grupo_resumo.proposta_ia_id`, recusava a
+anterior, criava a nova e marcava o resumo sem trava; dois pedidos simultâneos (duas abas ou API direta) deixavam uma proposta `PENDENTE`
+sem vínculo, confirmável pela rota geral. Com a autorização do autor para mexer no contrato, o `GrupoResumoIaPropostaInternoMarcarDto`
+(`shared`) ganhou `propostaIaIdAnterior: number | null`, e o `UPDATE` de `GrupoResumoRepository.marcarProposta` passou a exigir
+`proposta_ia_id IS NOT DISTINCT FROM :propostaIaIdAnterior` (compare-and-swap). Quando não volta linha, a service recusa a proposta que
+acabou de criar e responde `ConflictException` (409) "Este resumo acabou de ser enviado para gravação em outro pedido". Sem migration.
+
+Testes: integração do repositório (marcar com a proposta lida desatualizada devolve `false` e não sobrescreve; quem leu a atual troca) e
+da service (dois `criarProposta` em `Promise.allSettled`: o perdedor, se houver, é 409, e a única proposta `PENDENTE` do usuário é a ligada ao
+resumo). Contraprova: sem a cláusula nova os dois testes falham. `grupo-resumo*` integração 22/22; backend unitário 1922/1922; shared
+373/373; build do backend ok; `lint:tudo` limpo. Sem UI alterada (o botão já ficava ocupado), então sem verificação visual.
+
 ## 2026-12-07 — Task 415: o `SINCRONIZAR` do chat entre colaboradores diz o motivo e o cliente relê só o que mudou
 
 O autor escolheu a opção 1 (motivo no evento, contrato). `MensagemDiretaEventoDto` ganhou `motivo` no `SINCRONIZAR`

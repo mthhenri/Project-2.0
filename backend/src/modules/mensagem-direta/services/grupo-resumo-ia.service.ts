@@ -29,6 +29,7 @@ import {
     podeEditarDemanda,
 } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
+import { ConflictException } from '../../../core/exceptions/conflict.exception';
 import { ResourceNotFoundException } from '../../../core/exceptions/resource-not-found.exception';
 import { UnauthorizedAccessException } from '../../../core/exceptions/unauthorized-access.exception';
 import { JwtPayload } from '../../autenticacao/domain/interfaces/jwt-payload.interface';
@@ -262,7 +263,13 @@ export class GrupoResumoIaService implements RotaPropriaPropostaIa {
 
         const textoAcrescentado = montarBlocoDaDocumentacao(dto.texto, resumo.inicioData, resumo.fimData, new Date());
         const proposta = await this.propostaIaService.criar({ usuarioId: usuarioAtivo.sub, tipo: TipoPropostaIaEnum.ALTERAR_DEMANDA, dados: { demandaId, acrescentarDocumentacao: textoAcrescentado } });
-        await this.resumoRepositorio.marcarProposta({ resumoId: resumo.resumoId, propostaIaId: proposta.id, demandaId });
+        // Outro pedido do mesmo resumo pode ter marcado a proposta dele entre a leitura e aqui (P-108): a desta vez ficaria solta, confirmável pela
+        // rota geral. Ela é recusada na hora e o pedido volta como conflito.
+        const marcada = await this.resumoRepositorio.marcarProposta({ resumoId: resumo.resumoId, propostaIaId: proposta.id, demandaId, propostaIaIdAnterior: resumo.propostaIaId });
+        if (!marcada) {
+            await this.propostaIaService.recusar(proposta.id, usuarioAtivo);
+            throw new ConflictException('Este resumo acabou de ser enviado para gravação em outro pedido: confira o cartão do resumo');
+        }
         return { sucesso: true, dados: { propostaId: proposta.id, demandaId, demandaNome: demanda.nome, textoAcrescentado }, mensagem: 'Proposta criada com sucesso' };
     }
 

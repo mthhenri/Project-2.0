@@ -185,7 +185,10 @@ export class GrupoResumoRepository extends BaseRepository<GrupoResumoIaRegistrad
         );
     }
 
-    /** Guarda a proposta de gravar e a demanda de destino; `false` se o resumo não existe ou já foi gravado. */
+    /**
+   * Guarda a proposta de gravar e a demanda de destino; `false` se o resumo não existe, já foi gravado ou já guarda outra proposta que não a
+   * `propostaIaIdAnterior` lida (outro pedido marcou primeiro; P-108).
+   */
     async marcarProposta(dto: GrupoResumoIaPropostaInternoMarcarDto): Promise<boolean> {
         const alterados = await this.executarConsulta<{ id: number }>(
             `
@@ -197,6 +200,7 @@ export class GrupoResumoRepository extends BaseRepository<GrupoResumoIaRegistrad
                 WHERE
                     id = :resumoId
                     AND gravada_data IS NULL
+                    AND proposta_ia_id IS NOT DISTINCT FROM :propostaIaIdAnterior
                     AND is_deleted = false
                 RETURNING
                     id

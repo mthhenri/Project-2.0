@@ -71,7 +71,7 @@ testarComBanco('marcarGravado acontece uma vez só e depois dele não se marca p
 
     assert.equal(await resumos(conexao).marcarGravado({ resumoId: criado.resumoId, gravadaData }), true);
     assert.equal(await resumos(conexao).marcarGravado({ resumoId: criado.resumoId, gravadaData }), false, 'não grava duas vezes');
-    assert.equal(await resumos(conexao).marcarProposta({ resumoId: criado.resumoId, propostaIaId: 1, demandaId: 1 }), false);
+    assert.equal(await resumos(conexao).marcarProposta({ resumoId: criado.resumoId, propostaIaId: 1, demandaId: 1, propostaIaIdAnterior: null }), false);
     assert.equal((await resumos(conexao).recuperarResumo({ resumoId: criado.resumoId, grupoId: grupo.grupoId }))?.gravadaData?.toISOString(), gravadaData.toISOString());
 });
 
@@ -98,7 +98,7 @@ testarComBanco('validarVinculoComProposta: só a proposta guardada num resumo at
     const dados = { demandaId: demanda.id, acrescentarDocumentacao: 'x' };
     const doResumo = await propostas.criar({ usuarioId: ana.id, tipo: TipoPropostaIaEnum.ALTERAR_DEMANDA, dados });
     const avulsa = await propostas.criar({ usuarioId: ana.id, tipo: TipoPropostaIaEnum.ALTERAR_DEMANDA, dados });
-    await resumos(conexao).marcarProposta({ resumoId: resumo.resumoId, propostaIaId: doResumo.id, demandaId: demanda.id });
+    await resumos(conexao).marcarProposta({ resumoId: resumo.resumoId, propostaIaId: doResumo.id, demandaId: demanda.id, propostaIaIdAnterior: null });
 
     assert.equal(await resumos(conexao).validarVinculoComProposta({ id: doResumo.id }), true);
     assert.equal(await resumos(conexao).validarVinculoComProposta({ id: avulsa.id }), false);
@@ -112,4 +112,21 @@ testarComBanco('validarVinculoComProposta: só a proposta guardada num resumo at
             id = :id
     `, { id: resumo.resumoId });
     assert.equal(await resumos(conexao).validarVinculoComProposta({ id: doResumo.id }), false, 'resumo excluído é morto');
+});
+
+testarComBanco('marcarProposta só vale se o resumo ainda guarda a proposta lida: o segundo de dois pedidos juntos recebe false (P-108)', async (conexao) => {
+    const { ana, grupo } = await criarGrupo(conexao);
+    const resumo = await resumos(conexao).criarResumo(novo(grupo.grupoId, ana.id, '2026-11-02T00:00:00.000Z'));
+    const demanda = await criarDemanda(conexao);
+    const propostas = criarRepositorio(PropostaIaRepository, conexao);
+    const dados = { demandaId: demanda.id, acrescentarDocumentacao: 'x' };
+    const primeira = await propostas.criar({ usuarioId: ana.id, tipo: TipoPropostaIaEnum.ALTERAR_DEMANDA, dados });
+    const segunda = await propostas.criar({ usuarioId: ana.id, tipo: TipoPropostaIaEnum.ALTERAR_DEMANDA, dados });
+    const terceira = await propostas.criar({ usuarioId: ana.id, tipo: TipoPropostaIaEnum.ALTERAR_DEMANDA, dados });
+
+    assert.equal(await resumos(conexao).marcarProposta({ resumoId: resumo.resumoId, propostaIaId: primeira.id, demandaId: demanda.id, propostaIaIdAnterior: null }), true);
+    assert.equal(await resumos(conexao).marcarProposta({ resumoId: resumo.resumoId, propostaIaId: segunda.id, demandaId: demanda.id, propostaIaIdAnterior: null }), false, 'leu "sem proposta", mas outro marcou antes');
+    assert.equal((await resumos(conexao).recuperarResumo({ resumoId: resumo.resumoId, grupoId: grupo.grupoId }))!.propostaIaId, primeira.id);
+    assert.equal(await resumos(conexao).marcarProposta({ resumoId: resumo.resumoId, propostaIaId: terceira.id, demandaId: demanda.id, propostaIaIdAnterior: primeira.id }), true, 'quem leu a atual troca');
+    assert.equal((await resumos(conexao).recuperarResumo({ resumoId: resumo.resumoId, grupoId: grupo.grupoId }))!.propostaIaId, terceira.id);
 });
