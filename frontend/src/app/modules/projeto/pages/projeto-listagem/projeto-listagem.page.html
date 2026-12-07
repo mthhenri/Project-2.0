@@ -124,7 +124,7 @@
                 }
 
                 <div class="projeto-listagem__grid">
-                    @for (projeto of projetosExibidos(); track projeto.id) {
+                    @for (projeto of projetosDaPagina(); track projeto.id) {
                         <div
                             class="projeto-listagem__card"
                             tabindex="0"
@@ -167,6 +167,16 @@
                         </div>
                     }
                 </div>
+
+                @if (temSegundaPagina()) {
+                    <p-paginator
+                        class="projeto-listagem__paginador"
+                        [first]="primeiroDaPagina()"
+                        [rows]="projetosPorPagina"
+                        [totalRecords]="projetosExibidos().length"
+                        (onPageChange)="aoMudarPagina($event)"
+                    />
+                }
             </div>
         }
     }

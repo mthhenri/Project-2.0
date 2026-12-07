@@ -12,6 +12,19 @@
 
 ---
 
+## 2026-12-07 — Tasks 453 e 484: retomada na conversa do dia e Projetos em páginas de 20
+
+- **453 (A-168):** `ChatPage.executarFluxoDoServidor` (bom dia e retomada) volta `destinoDaResposta` para `'DIA'`. Antes, depois de uma
+  mensagem enviada num plano, o `fim` da retomada caía em `mensagensDoPlano`. Teste da página com a sequência plano → retomada; sem a
+  linha nova ele reprova (contraprova). Sem verificação ao vivo: não há mudança visual e o fluxo pede a IA voltando de uma queda; o teste de
+  página cobre o caminho inteiro do evento até as duas listas.
+- **484 (A-222):** a spec foi reescrita com a decisão do autor (20 por página, botões só com segunda página) antes de implementar. A tela
+  Projetos pede `allRows: true` (sai `LIMITE_PROJETOS`); busca, status e contadores continuam no cliente sobre todos; a grade mostra 20
+  por página com `p-paginator` só quando o recorte passa de 20; mudar busca, status ou visão volta à primeira página e a página nunca
+  passa da última. Ao vivo nos 5 formatos e dois temas (relatório em `docs/specs/done/484-projetos-listagem-sem-teto-de-100/verificacao.md`).
+
+Testes: frontend 3020/3020 (5 novos), build verde, `lint:tudo` sem erros.
+
 ## 2026-12-07 — Task 455: pausar pelo "Agora" exige a descrição quando o dono é desenvolvedor
 
 O painel "Agora" de Execuções decidia a obrigatoriedade da descrição pelo tipo de quem está logado; o backend decide pelo dono da

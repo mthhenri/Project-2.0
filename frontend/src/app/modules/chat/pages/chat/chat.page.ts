@@ -466,8 +466,12 @@ export class ChatPage implements OnInit {
         await this.executarFluxoDoServidor((aoEvento) => this.chatService.iniciarRetomada(aoEvento));
     }
 
-    /** A resposta que o servidor começa sozinho (bom dia ou retomada), mostrada ao vivo como as demais. */
+    /**
+     * A resposta que o servidor começa sozinho (bom dia ou retomada), mostrada ao vivo como as demais. As duas são da conversa do dia: o destino
+     * volta a ela mesmo que a última mensagem enviada tenha sido para um plano (task 453).
+     */
     private async executarFluxoDoServidor(iniciar: (aoEvento: (evento: ChatEventoDto) => void) => Promise<void>): Promise<void> {
+        this.destinoDaResposta = 'DIA';
         this.enviando.set(true);
         this.longeDoFim.set(false);
         this.aoVivo.set(this.novaRespostaAoVivo());

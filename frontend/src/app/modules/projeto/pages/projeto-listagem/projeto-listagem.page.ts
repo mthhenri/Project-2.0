@@ -5,6 +5,7 @@ import { finalize } from 'rxjs/operators';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectButtonModule } from 'primeng/selectbutton';
+import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { Menu, MenuModule } from 'primeng/menu';
 import { TooltipModule } from 'primeng/tooltip';
 import { MenuItem, MessageService } from 'primeng/api';
@@ -22,8 +23,8 @@ import { normalizarTexto } from '../../../demanda/utils/demanda-filtro.util';
 
 type VisaoProjetos = 'PROJETOS' | 'VOLUME';
 
-/** O backend entrega no máximo 100 por página; a busca e os contadores trabalham sobre esses (task 112). */
-const LIMITE_PROJETOS = 100;
+/** Cartões por página da grade (task 484, decisão do autor): o paginador só aparece quando o recorte passa disso. */
+const PROJETOS_POR_PAGINA = 20;
 
 @Component({
     selector: 'app-projeto-listagem',
@@ -35,6 +36,7 @@ const LIMITE_PROJETOS = 100;
         ButtonModule,
         InputTextModule,
         SelectButtonModule,
+        PaginatorModule,
         MenuModule,
         TooltipModule,
         ProjetoFormularioDialogComponent,
@@ -56,7 +58,7 @@ export class ProjetoListagemPage implements OnInit {
     private readonly menuAcoes = viewChild<Menu>('menuAcoes');
     private readonly formularioDialog = viewChild.required(ProjetoFormularioDialogComponent);
 
-    /** Todos os projetos carregados; busca e filtro de status são aplicados no cliente. */
+    /** Todos os projetos que a pessoa vê (`allRows`, task 484); busca, filtro de status e páginas são aplicados no cliente. */
     readonly projetos = signal<ProjetoResumoDto[]>([]);
     readonly carregando = signal<boolean>(false);
     /** A última carga falhou: sem projetos na tela, a página mostra o erro com "Tentar de novo" no lugar do vazio. */
@@ -102,6 +104,19 @@ export class ProjetoListagemPage implements OnInit {
         ];
     });
 
+    readonly projetosPorPagina = PROJETOS_POR_PAGINA;
+    /** Índice do primeiro cartão da página pedida (o `first` do paginador). */
+    private readonly primeiroPedido = signal<number>(0);
+    /** O primeiro cartão nunca passa da última página (ex.: excluir o único cartão da última página volta à anterior). */
+    readonly primeiroDaPagina = computed(() => {
+        const total = this.projetosExibidos().length;
+        const ultimaPagina = Math.max(0, Math.ceil(total / PROJETOS_POR_PAGINA) - 1);
+        return Math.min(this.primeiroPedido(), ultimaPagina * PROJETOS_POR_PAGINA);
+    });
+    readonly projetosDaPagina = computed(() => this.projetosExibidos().slice(this.primeiroDaPagina(), this.primeiroDaPagina() + PROJETOS_POR_PAGINA));
+    /** Botões de página só quando há segunda página. */
+    readonly temSegundaPagina = computed(() => this.projetosExibidos().length > PROJETOS_POR_PAGINA);
+
     readonly filtroAtivo = computed(() => this.termoBusca().trim() !== '' || this.statusFiltro() !== null);
 
     ngOnInit(): void {
@@ -131,7 +146,7 @@ export class ProjetoListagemPage implements OnInit {
         this.carregando.set(true);
         this.erroAoCarregar.set(false);
         this.projetoService
-            .listar({ pagina: 1, itensPorPagina: LIMITE_PROJETOS })
+            .listar({ allRows: true })
             .pipe(finalize(() => {
                 this.carregando.set(false);
                 this.jaCarregou.set(true);
@@ -160,8 +175,13 @@ export class ProjetoListagemPage implements OnInit {
         this.atualizarUrl();
     }
 
-    /** Busca e status na URL: o link recarregado ou compartilhado volta ao mesmo recorte. */
+    aoMudarPagina(estado: PaginatorState): void {
+        this.primeiroPedido.set(estado.first ?? 0);
+    }
+
+    /** Busca e status na URL: o link recarregado ou compartilhado volta ao mesmo recorte. Mudar o recorte volta à primeira página. */
     private atualizarUrl(): void {
+        this.primeiroPedido.set(0);
         const queryParams: Record<string, string | null> = {
             q: this.termoBusca().trim() || null,
             status: this.statusFiltro(),

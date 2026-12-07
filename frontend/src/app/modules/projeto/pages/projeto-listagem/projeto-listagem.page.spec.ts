@@ -28,11 +28,12 @@ async function carregar(montado: Montado, itens: ReturnType<typeof projeto>[]): 
 const texto = (montado: Montado) => montado.elemento.textContent ?? '';
 
 describe('ProjetoListagemPage — estados', () => {
-    it('pede até 100 projetos, mostra o esqueleto e depois os cartões', async () => {
+    it('pede todos os projetos (allRows, task 484), mostra o esqueleto e depois os cartões', async () => {
         const montado = await montarListagem(TipoUsuarioEnum.GESTOR);
         expect(montado.elemento.querySelector('app-skeleton-lista')).not.toBeNull();
         const requisicao = esperarRequisicao(montado.http, 'GET', '/projeto');
-        expect(requisicao.request.params.get('itensPorPagina')).toBe('100');
+        expect(requisicao.request.params.get('allRows')).toBe('true');
+        expect(requisicao.request.params.has('itensPorPagina')).toBe(false);
         responderSucesso(requisicao, PAGINA([projeto(1, 'Alfa'), projeto(2, 'Beta')]));
         await montado.atualizar();
 
@@ -199,5 +200,55 @@ describe('ProjetoListagemPage — status e exclusão', () => {
         responderErro(esperarRequisicao(montado.http, 'DELETE', '/projeto/1'), 400, 'recusado');
         await montado.atualizar();
         expect(montado.componente.projetos().map((projetoResumoDto) => projetoResumoDto.id)).toEqual([1, 2]);
+    });
+});
+
+describe('ProjetoListagemPage — páginas de 20 (task 484)', () => {
+    const muitos = (quantidade: number) => Array.from({ length: quantidade }, (_, indice) => projeto(indice + 1, `Projeto ${String(indice + 1).padStart(2, '0')}`));
+    const cartoes = (montado: Montado) => montado.elemento.querySelectorAll('.projeto-listagem__card');
+    const paginador = (montado: Montado) => montado.elemento.querySelector('p-paginator');
+
+    it('com 20 projetos mostra os 20 e nenhum paginador', async () => {
+        const montado = await montarListagem(TipoUsuarioEnum.GESTOR);
+        await carregar(montado, muitos(20));
+        expect(cartoes(montado)).toHaveLength(20);
+        expect(paginador(montado)).toBeNull();
+    });
+
+    it('com 21 mostra 20 e o paginador; a segunda página traz o 21º; a busca volta à primeira', async () => {
+        const montado = await montarListagem(TipoUsuarioEnum.GESTOR);
+        await carregar(montado, muitos(21));
+        expect(cartoes(montado)).toHaveLength(20);
+        expect(paginador(montado)).not.toBeNull();
+
+        montado.componente.aoMudarPagina({ first: 20, rows: 20 });
+        await montado.atualizar();
+        expect(cartoes(montado)).toHaveLength(1);
+        expect(texto(montado)).toContain('Projeto 21');
+
+        montado.componente.aoDigitarBusca('Projeto');
+        await montado.atualizar();
+        expect(cartoes(montado)).toHaveLength(20);
+        expect(texto(montado)).toContain('Projeto 01');
+    });
+
+    it('a busca que deixa até 20 some com o paginador', async () => {
+        const montado = await montarListagem(TipoUsuarioEnum.GESTOR);
+        await carregar(montado, muitos(25));
+        montado.componente.aoDigitarBusca('Projeto 1');
+        await montado.atualizar();
+        expect(paginador(montado)).toBeNull();
+        expect(cartoes(montado)).toHaveLength(10);
+    });
+
+    it('excluir o único cartão da última página volta à anterior', async () => {
+        const montado = await montarListagem(TipoUsuarioEnum.GESTOR);
+        await carregar(montado, muitos(21));
+        montado.componente.aoMudarPagina({ first: 20, rows: 20 });
+        await montado.atualizar();
+        montado.componente.projetos.update((lista) => lista.slice(0, 20));
+        await montado.atualizar();
+        expect(cartoes(montado)).toHaveLength(20);
+        expect(paginador(montado)).toBeNull();
     });
 });

@@ -231,7 +231,7 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | **450** | Baixa | frontend/chat (plano) | Chat: a lista de planos é carregada uma vez, quando alguém precisa dela | A-163, A-164 | — |
 | **451** | Baixa | frontend/chat | Chat: "Minhas demandas" e a demanda aberta atualizam depois de uma proposta, não a cada volta à lista | A-165, A-166 | — |
 | **452** | Baixa | frontend/chat (plano) | Plano: "Ligar a uma demanda" não pede a lista no clique que fecha | A-167 | — |
-| **453** | Baixa | frontend/chat | Chat: bom-dia e retomada respondem na conversa do dia, mesmo depois de uma mensagem em Planejamento | A-168 | — |
+| **453** | Baixa | frontend/chat | Chat: bom-dia e retomada respondem na conversa do dia, mesmo depois de uma mensagem em Planejamento | A-168 | feita |
 
 ### Permissões na interface
 
@@ -282,7 +282,7 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | **481** | Informativo | backend (anotacao, checkin, calendario, demanda) | Rotas do backend que nem o front nem o Desktop chamam: manter ou remover | A-211, A-212 | pendente |
 | **482** | Baixa | frontend (atividade, calendario, demanda, execucao, mensagem-direta, tag) | Remover os métodos de requisição do front que ninguém chama | A-213, A-214, A-215, A-216, A-217 | — |
 | **483** | Baixa | frontend (usuario, ponto, atividade, execucao, configuracao-ia) | Voltar à aba: as telas não recarregam a lista toda vez | A-218, A-219, A-220, A-221 | — |
-| **484** | Baixa | frontend/projeto | Projetos: a listagem não corta em 100 | A-222 | — |
+| **484** | Baixa | frontend/projeto | Projetos: a listagem não corta em 100 | A-222 | decidida e feita |
 | **485** | Baixa | frontend/configuracao-ia | Configurações da IA: a aba Prompts só carrega quando é aberta | A-223 | — |
 | **486** | Baixa | backend (projeto, calendario, tag, relatorio, ponto-justificativa, modelagem, ia, configuracao-ia) | Permissão conferida na service, não só no decorador da rota | A-224, A-225 | — |
 

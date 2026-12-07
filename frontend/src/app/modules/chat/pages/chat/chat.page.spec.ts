@@ -1189,6 +1189,29 @@ describe('ChatPage — modo Planejamento (task 233)', () => {
         responderPendentes(montado);
     });
 
+    it('depois de enviar num plano, a retomada responde na conversa do dia, não na do plano (task 453)', async () => {
+        const montado = await montarChat({ mensagens: [DELA('Oi de hoje'), DA_IA('Olá de hoje!')] });
+        await entrarEmPlanejamento(montado);
+        const envio = controlarFluxo(enviarMensagemEspiao, 1);
+        await enviarPeloTeclado(montado, 'Descreva o relatório');
+        envio.emitir({ tipo: 'fim', mensagem: DA_IA('Qual é o objetivo?', { conversaId: 'plano-7', id: 'm-plano' }) } as never);
+        envio.terminar();
+        await montado.atualizar();
+        responderPendentes(montado);
+
+        const retomada = controlarFluxo(iniciarRetomadaEspiao, 0);
+        TestBed.inject(IaDisponibilidadeService).voltarParaAIa();
+        await montado.atualizar();
+        expect(iniciarRetomadaEspiao).toHaveBeenCalledTimes(1);
+        retomada.emitir({ tipo: 'fim', mensagem: DA_IA('Voltei!', { id: 'm-retomada' }) as never });
+        retomada.terminar();
+        await montado.atualizar();
+
+        expect(montado.componente.mensagens().map((mensagem) => mensagem.texto)).toEqual(['Oi de hoje', 'Olá de hoje!', 'Voltei!']);
+        expect(montado.componente.mensagensDoPlano().map((mensagem) => mensagem.texto)).toEqual(['Descreva o relatório', 'Qual é o objetivo?']);
+        responderPendentes(montado);
+    });
+
     it('a IA escrever no plano relê o documento (a ferramenta escrever_no_plano concluída)', async () => {
         const montado = await montarChat();
         await entrarEmPlanejamento(montado);

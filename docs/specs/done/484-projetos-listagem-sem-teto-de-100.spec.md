@@ -5,7 +5,11 @@
 
 ## Objetivo
 
-A tela Projetos mostra todos os projetos que o usuário pode ver, como os seletores já fazem desde a task 323.
+A tela Projetos mostra todos os projetos que o usuário pode ver, como os seletores já fazem desde a task 323, **20 por página**, com os
+botões de paginação **só quando houver segunda página** (mais de 20 projetos no recorte da busca e do status).
+
+> Decisão do autor (2026-12-07, registrada em `docs/context/PRIORITIES.md`): "por página tem 20", "só quando tiver segunda página". Esta
+> seção, os entregáveis e os critérios foram reescritos com ela; a versão anterior pedia só carregar todos, sem paginação.
 
 ## Contexto
 
@@ -24,12 +28,17 @@ Verificação na auditoria: medido na aplicação rodando em 2026-11-13 (`GET /p
 
 ## Entregáveis
 
-1. A listagem passa a `allRows: true` (a busca e o filtro continuam na tela) e a constante `LIMITE_PROJETOS` sai.
-2. Teste de componente: a chamada usa `allRows`.
+1. A listagem passa a `allRows: true` e a constante `LIMITE_PROJETOS` sai. A busca, o filtro de status e os contadores continuam na
+   tela, sobre todos os projetos.
+2. A grade de cartões mostra 20 por página. O paginador aparece só quando o recorte (busca + status) passa de 20; mudar a busca ou o
+   status volta à primeira página; a página atual nunca fica além da última (por exemplo, depois de excluir o último cartão dela).
+3. Teste de componente: a chamada usa `allRows`; com 20 projetos não há paginador; com 21 há, a segunda página mostra o 21º; a busca
+   volta à primeira página.
 
 ## Critérios de Aceite
 
-- Ao vivo: abrir `/projeto` faz `GET /projeto?allRows=true`.
+- Ao vivo: abrir `/projeto` faz `GET /projeto?allRows=true`; com mais de 20 projetos aparecem 20 cartões e o paginador; com até 20, sem
+  paginador. Nos formatos de desktop do projeto e nos dois temas.
 - Testes e build dos workspaces tocados e `npm run lint:tudo` sem erro novo.
 
 ## Fora de Escopo
