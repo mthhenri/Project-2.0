@@ -181,3 +181,11 @@
 - **Origem:** o autor, em 2026-11-06, na especificação da 313: primeiro pediu o original guardado, depois mandou deixar isso como ideia e editar sem guardar.
 - **Por quê:** sem isso, a supervisão lê só o texto atual e não vê o que foi dito antes da edição.
 - **Custo aparente:** decisão de modelagem (já discutida): campo `texto_original` no próprio documento/tabela `mensagem_direta` (migration + OpenSearch/Elasticsearch) lido só pelo DTO da supervisão, ou tabela de edições no PostgreSQL se quiser todas as versões. Perguntar ao autor de novo antes de especificar.
+
+### I-055 — Rever a arquitetura de pastas dos workspaces · backend/frontend/shared
+
+- **Ideia:** rever a organização de pastas dos quatro workspaces antes que ela endureça.
+- **Origem:** o autor, em 2026-12-07 ("temos que rever nossa arquitetura de pastas"), que pediu deixar anotado para conversar depois.
+- **Por quê:** pontos levantados na conversa: "chat" quer dizer o chat com a IA e `mensagem-direta` o chat entre colaboradores (no `shared` ainda há `dtos/grupo` à parte); as pastas `executores/` e `ferramentas/` da IA estão espalhadas por uns 12 módulos do backend; no front, `plano` mora em `chat/components`, pad e anotações em `usuario` e `documentacao` existe só no front; arquivos grandes (`demanda.repository.ts` ~2000 linhas, `mensagem-direta-estado.service.ts` ~1060, `chat.page.ts` ~920); um teste solto na raiz do módulo `checkin`.
+- **Custo aparente:** mover é mecânico, mas mexe em imports de todo o projeto e no histórico do Git; decidir com o autor o que incomoda antes de especificar.
+

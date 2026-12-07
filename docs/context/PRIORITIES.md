@@ -38,6 +38,10 @@ Resolver depois do bloco "Agora", sem ordem entre si.
 - **P-023** — desfazer a entrada numa demanda sem outros membros é recusado. "Temos que resolver"; decidir antes se a recusa é o certo (2026-10-31).
 - **P-025** — conversas dos desenvolvedores: período e busca olham só uma janela do histórico. "Temos que ver, depois" (2026-10-31).
 - **P-043** — chat da IA: pergunta sem resposta, mas com custo registrado. "Temos que ver" (2026-10-31).
+- Specs **422, 427, 429 e 455** — login igual para inativo e inexistente, justificativa de ponto na service, último administrador sem corrida, descrição obrigatória ao encerrar. "Temos que corrigir" (2026-12-07).
+- Spec **453** — retomada e bom-dia respondem na conversa do dia. "Temos que ajustar" (2026-12-07).
+- Spec **484** — tela Projetos acima de 100. "Temos que corrigir", com paginação que só aparece com mais de 10 projetos (a spec ainda diz "carregar todos": reescrever antes) (2026-12-07).
+- Spec **371** — desfazer a criação de demanda contra a regra de exclusão. "Temos que ver" (2026-12-07).
 
 ## 4. A pensar
 
@@ -49,6 +53,7 @@ Sem urgência; o autor quer conversar antes de especificar.
 - **I-044** — comando manual para pedir pesquisa na internet; só essa melhoria segue como ideia, fora da spec 294 (2026-10-31).
 - **317** — volume do aviso do chat de 1 a 5 (3 é o atual). A porcentagem de cada nível precisa ser testada ouvindo; fica como ideia por ora (2026-11-06).
 - **I-040** — documentar tabelas e campos na tela de Modelagem. Olhar, sem ser prioridade (2026-10-31).
+- **I-055** — rever a arquitetura de pastas dos workspaces. "Deixa anotado pra falarmos depois" (2026-12-07).
 
 ## 5. Esperando o Git (Gitea)
 
