@@ -31,6 +31,11 @@ export interface ExecutorPropostaIa {
    * "Ação oculta por falta de acesso". Ver nunca dá o direito de resolver.
    */
     podeVer?(dados: Record<string, unknown>, usuarioAtivo: JwtPayload): Promise<boolean>;
+    /**
+   * Opcional (task 369): outra pessoa **lê** a proposta pela rota geral (`GET /proposta-ia/:id`) sem poder resolvê-la? É o caso da conversa do plano, que é de
+   * todos que acessam o plano: quem não edita a aba da proposta ainda vê o cartão. Sem este método, quem não é dono lê só o que `podeResolver` deixa.
+   */
+    podeAcompanhar?(dados: Record<string, unknown>, usuarioAtivo: JwtPayload): Promise<boolean>;
 }
 
 /** Os executores por tipo. Cada executor se registra na subida do módulo dele. */

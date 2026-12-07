@@ -94,6 +94,8 @@ export class TopbarComponent {
 
     /** Revela o atalho "???" ao clicar com o botão direito na troca de tema. */
     readonly mostrarEnigma = signal<boolean>(false);
+    /** O menu do perfil está aberto: o "Próximo check-in" só consulta e conta os segundos enquanto ele está aberto (task 336). */
+    readonly perfilAberto = signal(false);
 
     /** Valor do color picker (hex sem '#', formato do p-colorpicker). */
     readonly corControl = new FormControl<string>(

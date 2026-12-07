@@ -106,3 +106,30 @@ test('podeResolver: quem acessa o plano resolve a proposta de outra pessoa; quem
     assert.equal(await criarCenario().executor.podeResolver(dados(), GESTOR), true);
     assert.equal(await criarCenario({}, 'ninguem').executor.podeResolver(dados(), DESENVOLVEDOR), false);
 });
+
+const AUXILIAR = { sub: 3, login: 'aux', tipo: TipoUsuarioEnum.AUXILIAR } as never;
+const ADMINISTRADOR = { sub: 4, login: 'admin', tipo: TipoUsuarioEnum.ADMINISTRADOR } as never;
+
+test('podeResolver por aba e por tipo: a descrição do cliente só de gestor e administrador; as outras abas, de quem acessa o plano (task 369)', async () => {
+    const { executor } = criarCenario();
+    const esperado: Array<[PlanoAbaEnum, unknown, boolean]> = [
+        [PlanoAbaEnum.DESCRICAO_CLIENTE, DESENVOLVEDOR, false],
+        [PlanoAbaEnum.DESCRICAO_CLIENTE, AUXILIAR, false],
+        [PlanoAbaEnum.DESCRICAO_CLIENTE, GESTOR, true],
+        [PlanoAbaEnum.DESCRICAO_CLIENTE, ADMINISTRADOR, true],
+        [PlanoAbaEnum.DESCRICAO_TECNICA, DESENVOLVEDOR, true],
+        [PlanoAbaEnum.DESCRICAO_TECNICA, AUXILIAR, true],
+        [PlanoAbaEnum.DOCUMENTACAO, DESENVOLVEDOR, true],
+        [PlanoAbaEnum.DOCUMENTACAO, GESTOR, true],
+    ];
+    for (const [aba, usuario, pode] of esperado) {
+        assert.equal(await executor.podeResolver(dados({ aba }), usuario as never), pode, `${aba} / ${(usuario as { tipo: string }).tipo}`);
+    }
+    // Sem acesso ao plano, nenhuma aba.
+    assert.equal(await criarCenario({}, 'ninguem').executor.podeResolver(dados({ aba: PlanoAbaEnum.DESCRICAO_CLIENTE }), GESTOR), false);
+});
+
+test('podeAcompanhar: quem acessa o plano lê o cartão mesmo sem editar a aba; sem acesso, não (task 369)', async () => {
+    assert.equal(await criarCenario().executor.podeAcompanhar(dados({ aba: PlanoAbaEnum.DESCRICAO_CLIENTE }), DESENVOLVEDOR), true);
+    assert.equal(await criarCenario({}, 'ninguem').executor.podeAcompanhar(dados({ aba: PlanoAbaEnum.DESCRICAO_CLIENTE }), DESENVOLVEDOR), false);
+});

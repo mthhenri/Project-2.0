@@ -32,6 +32,16 @@
 > P-092 a P-102 (os que seguem abertos; os corrigidos saíram daqui) vêm da revisão de requisições e de permissões (2026-11-13 a 15): são os achados de severidade alta e os de média reproduzidos na aplicação rodando. A revisão tem 225 achados ao todo; os demais
 > estão em [`DOSSIE.md`](../specs/active/revisao-requisicoes-e-permissoes/DOSSIE.md) (código `A-NNN`) e cada um aponta para a sua spec na guarda-chuva `docs/specs/backlog/requisicoes-e-permissoes-correcoes.spec.md` (tasks 330–487).
 
+### P-108 — Resumo do grupo: dois pedidos de gravação simultâneos deixam uma proposta solta, que a rota geral confirma · `ABERTO` · backend/mensagem-direta
+
+- **Sintoma:** (deduzido do código na revisão da task 365, não reproduzido) duas requisições de gravar o mesmo resumo ao mesmo tempo (duas abas
+  ou chamada direta à API; o botão do front fica ocupado e evita o duplo clique) criam duas propostas; o resumo guarda só a última, e a outra fica
+  `PENDENTE` sem vínculo, confirmável por `POST /proposta-ia/:id/confirmar`, que grava a documentação sem marcar o resumo nem avisar o chat.
+- **Causa:** `GrupoResumoIaService.criarProposta` lê `proposta_ia_id`, recusa a anterior, cria a nova e marca o resumo sem trava entre os passos.
+- **Contorno:** nenhum; o efeito é só gravar o texto do resumo na documentação sem o aviso no chat.
+- **Correção:** `marcarProposta` condicional à proposta lida (`proposta_ia_id IS NOT DISTINCT FROM :anterior`), recusando a nova quando não volta
+  linha. Pede um campo novo no `GrupoResumoIaPropostaInternoMarcarDto` (contrato do `shared`): decisão do autor. **Desde:** task 365, 2026-12-07.
+
 ### P-105 — Proposta da IA: se gravar o resultado falha depois de o executor rodar, confirmar de novo executa duas vezes · `ABERTO` · backend/proposta-ia
 
 - **Sintoma:** a ação rodou, mas o cartão mostra a proposta `PENDENTE` com os dados originais; confirmar outra vez executa a ação de novo.

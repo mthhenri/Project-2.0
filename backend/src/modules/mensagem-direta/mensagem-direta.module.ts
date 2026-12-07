@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { AtividadeModule } from '../atividade/atividade.module';
 import { ChatModule } from '../chat/chat.module';
 import { ConfiguracaoIaModule } from '../configuracao-ia/configuracao-ia.module';
@@ -8,6 +8,7 @@ import { IaModule } from '../ia/ia.module';
 import { IaCustoModule } from '../ia-custo/ia-custo.module';
 import { PromptModule } from '../prompt/prompt.module';
 import { ProjetoModule } from '../projeto/projeto.module';
+import { RotaPropriaPropostaIaRegistro } from '../proposta-ia/domain/rota-propria-proposta-ia';
 import { PropostaIaModule } from '../proposta-ia/proposta-ia.module';
 import { UsuarioModule } from '../usuario/usuario.module';
 import { MensagemDiretaController } from './controllers/mensagem-direta.controller';
@@ -64,4 +65,14 @@ import { MensagemDiretaService } from './services/mensagem-direta.service';
     ],
     exports:     [ARMAZENAMENTO_DE_MENSAGEM_DIRETA, MensagemDiretaService],
 })
-export class MensagemDiretaModule {}
+export class MensagemDiretaModule implements OnModuleInit {
+    constructor(
+        private readonly rotasProprias: RotaPropriaPropostaIaRegistro,
+        private readonly grupoResumoIaService: GrupoResumoIaService,
+    ) {}
+
+    /** A proposta de gravar um resumo do grupo só se resolve pela rota do resumo (task 365). */
+    onModuleInit(): void {
+        this.rotasProprias.registrar(this.grupoResumoIaService);
+    }
+}

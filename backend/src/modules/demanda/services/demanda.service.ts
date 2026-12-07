@@ -98,13 +98,7 @@ export class DemandaService {
         }
 
         if (dto.demandaPaiId !== undefined) {
-            const demandaPaiEncontrada = await this.demandaRepositorio.recuperar(
-                { id: dto.demandaPaiId },
-            );
-
-            if (!demandaPaiEncontrada) {
-                throw new ResourceNotFoundException('Demanda pai');
-            }
+            const demandaPaiEncontrada = await this.recuperarDemandaPai({ id: dto.demandaPaiId }, usuarioAtivo);
 
             if (demandaPaiEncontrada.projetoId !== dto.projetoId) {
                 throw new BusinessException(
@@ -343,6 +337,24 @@ export class DemandaService {
     }
 
     /**
+   * Lê a demanda pai com o acesso de quem pede (task 383), pela mesma regra de `recuperar`: quem não tem visão total só enxerga demanda de
+   * projeto em que trabalha. Inexistente e sem acesso respondem igual (404 "Demanda pai"), para a resposta não confirmar que a demanda
+   * existe noutro projeto. Usada por `criar`, `alterar` e pela ferramenta `propor_criar_demanda`; quem chama confere projeto e estrutura.
+   */
+    async recuperarDemandaPai(dto: DemandaRecuperarDto, usuarioAtivo: JwtPayload): Promise<DemandaRecuperadaDto> {
+        const demandaPaiEncontrada = await this.demandaRepositorio.recuperar(
+            { id: dto.id },
+            temVisibilidadeTotal(usuarioAtivo.tipo) ? undefined : { usuarioId: usuarioAtivo.sub },
+        );
+
+        if (!demandaPaiEncontrada) {
+            throw new ResourceNotFoundException('Demanda pai');
+        }
+
+        return demandaPaiEncontrada;
+    }
+
+    /**
    * Demanda aberta na tela numa chamada só (P-080): a demanda, os ancestrais, as tags, os membros e as conexões.
    * O acesso é conferido **uma vez**, pela mesma regra de `recuperar` (desenvolvedor só vê demanda de projeto a que tem acesso; sem acesso é "não encontrada"),
    * e só depois as quatro leituras de apoio rodam em paralelo; cada bloco é o mesmo que a rota própria devolve, sem campo extra.
@@ -382,13 +394,7 @@ export class DemandaService {
         const demandaEncontrada = await this.recuperarDemandaParaEditar(dto.id, dto.descricaoCliente !== undefined, usuarioAtivo);
 
         if (dto.demandaPaiId !== undefined) {
-            const demandaPaiEncontrada = await this.demandaRepositorio.recuperar(
-                { id: dto.demandaPaiId },
-            );
-
-            if (!demandaPaiEncontrada) {
-                throw new ResourceNotFoundException('Demanda pai');
-            }
+            const demandaPaiEncontrada = await this.recuperarDemandaPai({ id: dto.demandaPaiId }, usuarioAtivo);
 
             // Mover para dentro de si mesma ou de uma descendente cortaria a demanda da árvore (ciclo); o pai também precisa ser do mesmo projeto e estrutural.
             const descendentes = await this.demandaRepositorio.listarDescendentes({ demandaId: dto.id });

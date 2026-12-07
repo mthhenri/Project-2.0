@@ -68,11 +68,27 @@ export class AlterarTrechoDoPlanoExecutor implements ExecutorPropostaIa {
         }
     }
 
-    /** Quem acessa o plano (a mesma regra de editar) pode resolver a proposta, mesmo não sendo quem pediu à IA. */
+    /**
+   * Quem acessa o plano **e pode editar a aba** da proposta resolve a proposta, mesmo não sendo quem pediu à IA (task 369): recusar também conta, porque
+   * expira a proposta. Desenvolvedor e auxiliar não resolvem a de outra pessoa sobre a descrição do cliente, que não editam.
+   */
     async podeResolver(dados: Record<string, unknown>, usuarioAtivo: JwtPayload): Promise<boolean> {
         const entrada = validarDadosDaProposta(PropostaAlterarTrechoPlanoDadosDto, dados);
+        return podeEditarAbaDoPlano(entrada.aba, usuarioAtivo.tipo) && this.acessaOPlano(entrada.planoId, usuarioAtivo);
+    }
+
+    /**
+   * Quem acessa o plano **lê** a proposta (task 369): a conversa do plano é de todos que o acessam, e o cartão da proposta de outra pessoa sobre uma aba que
+   * a pessoa não edita continua legível nela, sem que ela a resolva.
+   */
+    async podeAcompanhar(dados: Record<string, unknown>, usuarioAtivo: JwtPayload): Promise<boolean> {
+        const entrada = validarDadosDaProposta(PropostaAlterarTrechoPlanoDadosDto, dados);
+        return this.acessaOPlano(entrada.planoId, usuarioAtivo);
+    }
+
+    private async acessaOPlano(planoId: number, usuarioAtivo: JwtPayload): Promise<boolean> {
         try {
-            await this.planoService.recuperar({ id: entrada.planoId }, usuarioAtivo);
+            await this.planoService.recuperar({ id: planoId }, usuarioAtivo);
             return true;
         } catch {
             return false;

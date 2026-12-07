@@ -1,8 +1,9 @@
 import * as assert from 'node:assert/strict';
-import { TipoGrupoEnum } from '@project20/shared';
+import { TipoGrupoEnum, TipoPropostaIaEnum } from '@project20/shared';
 import { testarComBanco, ConexaoTeste } from '../../../testes/banco-teste';
 import { criarRepositorio } from '../../../testes/criar-repositorio';
-import { criarDesenvolvedor } from '../../../testes/fabricas';
+import { criarDemanda, criarDesenvolvedor } from '../../../testes/fabricas';
+import { PropostaIaRepository } from '../../proposta-ia/repositories/proposta-ia.repository';
 import { GrupoResumoRepository } from './grupo-resumo.repository';
 import { GrupoRepository } from './grupo.repository';
 
@@ -87,4 +88,28 @@ testarComBanco('criarResumo guarda o texto e listarResumos devolve os do grupo, 
     assert.equal(lista[0].texto, 'segundo');
     assert.equal(typeof lista[0].nomeDoUsuario, 'string', 'o nome de quem pediu vem do usuário');
     assert.ok(lista[0].criadoData instanceof Date);
+});
+
+testarComBanco('validarVinculoComProposta: só a proposta guardada num resumo ativo (task 365)', async (conexao) => {
+    const { ana, grupo } = await criarGrupo(conexao);
+    const resumo = await resumos(conexao).criarResumo(novo(grupo.grupoId, ana.id, '2026-11-02T00:00:00.000Z'));
+    const demanda = await criarDemanda(conexao);
+    const propostas = criarRepositorio(PropostaIaRepository, conexao);
+    const dados = { demandaId: demanda.id, acrescentarDocumentacao: 'x' };
+    const doResumo = await propostas.criar({ usuarioId: ana.id, tipo: TipoPropostaIaEnum.ALTERAR_DEMANDA, dados });
+    const avulsa = await propostas.criar({ usuarioId: ana.id, tipo: TipoPropostaIaEnum.ALTERAR_DEMANDA, dados });
+    await resumos(conexao).marcarProposta({ resumoId: resumo.resumoId, propostaIaId: doResumo.id, demandaId: demanda.id });
+
+    assert.equal(await resumos(conexao).validarVinculoComProposta({ id: doResumo.id }), true);
+    assert.equal(await resumos(conexao).validarVinculoComProposta({ id: avulsa.id }), false);
+
+    await conexao.raw(`
+        UPDATE grupo_resumo
+        SET
+            is_deleted = true,
+            deleted_date = NOW()
+        WHERE
+            id = :id
+    `, { id: resumo.resumoId });
+    assert.equal(await resumos(conexao).validarVinculoComProposta({ id: doResumo.id }), false, 'resumo excluído é morto');
 });

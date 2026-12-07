@@ -99,7 +99,11 @@
             </button>
         }
 
-        <p-popover #perfilPopover>
+        <p-popover
+            #perfilPopover
+            (onShow)="perfilAberto.set(true)"
+            (onHide)="perfilAberto.set(false)"
+        >
             @if (sessao.usuarioAtual()) {
                 <div class="flex flex-col gap-3 p-1 min-w-[200px]">
                     <div>
@@ -110,7 +114,7 @@
                         <i class="pi pi-id-card text-xs"></i>
                         <span>{{ rotuloTipo(sessao.usuarioAtual()!.tipo) }}</span>
                     </div>
-                    <app-checkin-proximo />
+                    <app-checkin-proximo [aberto]="perfilAberto()" />
                     <p-divider class="my-0" />
                     <label class="topbar__linha-switch text-sm" for="switch-tempo-dias">
                         <span>Tempos em dias</span>

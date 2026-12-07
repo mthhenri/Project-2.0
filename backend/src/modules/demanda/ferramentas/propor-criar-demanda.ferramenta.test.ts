@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { StatusPropostaIaEnum, TipoPropostaIaEnum, TipoUsuarioEnum } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
+import { ResourceNotFoundException } from '../../../core/exceptions/resource-not-found.exception';
 import { PropostaIaService } from '../../proposta-ia/services/proposta-ia.service';
 import { ProjetoService } from '../../projeto/services/projeto.service';
-import { DemandaRepository } from '../repositories/demanda.repository';
+import { DemandaService } from '../services/demanda.service';
 import { ProporCriarDemandaFerramenta } from './propor-criar-demanda.ferramenta';
 
 const GESTOR = { sub: 1, login: 'gestor', tipo: TipoUsuarioEnum.GESTOR } as never;
@@ -26,13 +27,23 @@ function montar() {
         recuperarPorId: async (id: number) => ({ dados: { id, ...existentes[id] } }),
     };
     const projetoService = { recuperar: async ({ id }: { id: number }) => ({ dados: { id, nome: 'Gestão de Relacionamento' } }) };
-    const demandaRepositorio = {
-        recuperar: async ({ id }: { id: number }) => (id === 3 ? { id, nome: 'Estrutura', projetoId: 2, estrutural: true } : id === 4 ? { id, nome: 'Trabalho', projetoId: 2, estrutural: false } : null),
+    // Imita `DemandaService.recuperarDemandaPai`: a 8 é de um projeto em que o desenvolvedor não trabalha (só o gestor a enxerga).
+    const demandas: Record<number, { id: number; nome: string; projetoId: number; estrutural: boolean }> = {
+        3: { id: 3, nome: 'Estrutura', projetoId: 2, estrutural: true },
+        4: { id: 4, nome: 'Trabalho', projetoId: 2, estrutural: false },
+        8: { id: 8, nome: 'Segredo de outro projeto', projetoId: 5, estrutural: true },
+    };
+    const demandaService = {
+        recuperarDemandaPai: async ({ id }: { id: number }, usuarioAtivo: { tipo: TipoUsuarioEnum }) => {
+            const demanda = demandas[id];
+            if (!demanda || (id === 8 && usuarioAtivo.tipo === TipoUsuarioEnum.DESENVOLVEDOR)) throw new ResourceNotFoundException('Demanda pai');
+            return demanda;
+        },
     };
     const ferramenta = new ProporCriarDemandaFerramenta(
         propostaIaService as unknown as PropostaIaService,
         projetoService as unknown as ProjetoService,
-        demandaRepositorio as unknown as DemandaRepository,
+        demandaService as unknown as DemandaService,
     );
     return { ferramenta, propostas };
 }
@@ -83,4 +94,18 @@ test('exige o projeto por exatamente um dos dois campos', async () => {
     const { ferramenta } = montar();
     await assert.rejects(ferramenta.executar({ nome: 'Sem projeto' }, GESTOR), BusinessException);
     await assert.rejects(ferramenta.executar({ projetoId: 2, projetoPropostaId: 50, nome: 'Com dois' }, GESTOR), BusinessException);
+});
+
+test('pai de projeto sem acesso responde como inexistente e não leva o nome ao cartão (task 383)', async () => {
+    const { ferramenta, propostas } = montar();
+    await assert.rejects(ferramenta.executar({ projetoId: 2, demandaPaiId: 8, nome: 'Filha' }, DESENVOLVEDOR), ResourceNotFoundException);
+    await assert.rejects(ferramenta.executar({ projetoId: 2, demandaPaiId: 99, nome: 'Filha' }, DESENVOLVEDOR), ResourceNotFoundException);
+    assert.equal(propostas.length, 0);
+});
+
+test('com o projeto ainda proposto, a pai existente é sempre de outro projeto e é recusada (task 383)', async () => {
+    const { ferramenta, propostas } = montar();
+    await assert.rejects(ferramenta.executar({ projetoPropostaId: 50, demandaPaiId: 3, nome: 'Filha' }, GESTOR), BusinessException);
+    await assert.rejects(ferramenta.executar({ projetoPropostaId: 50, demandaPaiId: 8, nome: 'Filha' }, DESENVOLVEDOR), ResourceNotFoundException);
+    assert.equal(propostas.length, 0);
 });

@@ -9,7 +9,7 @@ A rota que devolve a proposta dentro de uma mensagem da IA deixa de usar o atalh
 
 ## Contexto
 
-**A-094 · Baixa · Proposta do @IA: quem tem visão total vê a proposta sem passar pelo `podeVer` do executor**
+**A-094 · Baixa · Proposta do @PIA: quem tem visão total vê a proposta sem passar pelo `podeVer` do executor**
 
 A rota confere que a proposta está na mensagem da IA daquela conversa e que é de quem chamou, e só o dono resolve. Mas para administrador, gestor e auxiliar o atalho `temVisibilidadeTotal` devolve a proposta inteira sem consultar o executor, inclusive de tipos sem `podeVer` (justificar ponto, anotação no pad, trecho de plano, check-in, criar projeto).
 
@@ -20,7 +20,7 @@ Evidência no código (linhas de 2026-11-13; confira antes de editar):
 - backend/src/modules/proposta-ia/services/proposta-ia.service.ts:314 — `!ehDono && !temVisibilidadeTotal(usuarioAtivo.tipo) && !(await this.outraPessoaPodeVer(...))`
 - grep `podeVer` em backend/src/modules — não aparece em ponto/executores/justificar-ponto.executor.ts, anotacao/executores/anotar-pad.executor.ts, plano/executores/alterar-trecho-do-plano.executor.ts, checkin/executores/suspender-checkin.executor.ts, projeto/executores/criar-projeto.executor.ts
 
-Como observar: GESTOR chama `@IA` em conversa com um AUXILIAR pedindo uma anotação no próprio pad; o AUXILIAR faz GET /api/v1/mensagem-direta/conversa/<gestorId>/mensagem/<uuid>/proposta/<id>. O código devolve `acessivel: true` com os dados da proposta, `podeResolver: false`; não há regra escrita por tipo de proposta para comparar.
+Como observar: GESTOR chama `@PIA` em conversa com um AUXILIAR pedindo uma anotação no próprio pad; o AUXILIAR faz GET /api/v1/mensagem-direta/conversa/<gestorId>/mensagem/<uuid>/proposta/<id>. O código devolve `acessivel: true` com os dados da proposta, `podeResolver: false`; não há regra escrita por tipo de proposta para comparar.
 
 Verificação na auditoria: código, por um auditor; arquivo e linha das evidências conferidos por script.
 

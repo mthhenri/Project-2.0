@@ -1,13 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { ProporCriarDemandaDto, PropostaCriarDemandaDadosDto, TipoPropostaIaEnum, temVisibilidadeTotal } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
-import { ResourceNotFoundException } from '../../../core/exceptions/resource-not-found.exception';
 import { JwtPayload } from '../../autenticacao/domain/interfaces/jwt-payload.interface';
 import { FerramentaPropostaIa } from '../../ferramenta-ia/ferramentas/ferramenta-proposta-ia';
 import { recuperarPropostaReferenciada } from '../../proposta-ia/domain/proposta-referenciada';
 import { PropostaIaService } from '../../proposta-ia/services/proposta-ia.service';
 import { ProjetoService } from '../../projeto/services/projeto.service';
-import { DemandaRepository } from '../repositories/demanda.repository';
+import { DemandaService } from '../services/demanda.service';
 
 /**
  * Propõe criar uma demanda (de estrutura ou de trabalho, de topo ou filha de uma demanda de estrutura); **não cria nada** (só o clique de
@@ -32,7 +31,7 @@ export class ProporCriarDemandaFerramenta extends FerramentaPropostaIa<ProporCri
     constructor(
         private readonly propostas: PropostaIaService,
         private readonly projetoService: ProjetoService,
-        private readonly demandaRepositorio: DemandaRepository,
+        private readonly demandaService: DemandaService,
     ) {
         super(propostas);
     }
@@ -58,9 +57,10 @@ export class ProporCriarDemandaFerramenta extends FerramentaPropostaIa<ProporCri
         }
 
         if (entrada.demandaPaiId) {
-            const pai = await this.demandaRepositorio.recuperar({ id: entrada.demandaPaiId });
-            if (!pai) throw new ResourceNotFoundException('Demanda pai');
-            if (entrada.projetoId && pai.projetoId !== entrada.projetoId) throw new BusinessException('A demanda pai deve pertencer ao mesmo projeto');
+            // Lida com o acesso de quem pede (task 383): sem acesso é "não encontrada", como inexistente. Com o projeto ainda proposto, nenhuma
+            // demanda existente pertence a ele, então a pai existente é sempre de outro projeto.
+            const pai = await this.demandaService.recuperarDemandaPai({ id: entrada.demandaPaiId }, usuarioAtivo);
+            if (pai.projetoId !== entrada.projetoId) throw new BusinessException('A demanda pai deve pertencer ao mesmo projeto');
             if (!pai.estrutural) throw new BusinessException('Apenas demandas de estrutura podem ter sub-demandas');
             dados.demandaPaiNome = pai.nome;
         } else if (entrada.demandaPaiPropostaId) {

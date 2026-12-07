@@ -634,6 +634,30 @@ describe('CheckinPage — conferência da situação', () => {
     });
 });
 
+describe('CheckinPage — situação entregue pela janelinha (task 336)', () => {
+    it('embutida com a situação da janelinha: não consulta de novo ao nascer e encerra entregando a última situação', async () => {
+        const inicial = situacao({ suspenso: true });
+        const montado = await montarComponente(CheckinPage, { usuario: TipoUsuarioEnum.DESENVOLVEDOR, entradas: { embutido: true, situacaoInicial: inicial } });
+        responderSucesso(esperarRequisicao(montado.http, 'GET', '/ia/disponibilidade'), { estado: EstadoIaEnum.NO_AR });
+        await montado.atualizar();
+        montado.http.expectNone((requisicao) => requisicao.url.endsWith('/checkin/situacao'));
+        expect(texto(montado)).toContain('Check-ins suspensos');
+
+        const encerrado = vi.fn();
+        montado.componente.encerrado.subscribe(encerrado);
+        botao(montado, 'Fechar')!.click();
+        expect(encerrado).toHaveBeenCalledWith(inicial);
+    });
+
+    it('fora do diálogo (rota /checkin) a situação entregue é ignorada e a tela consulta sozinha', async () => {
+        const montado = await montarComponente(CheckinPage, { usuario: TipoUsuarioEnum.DESENVOLVEDOR, entradas: { situacaoInicial: situacao({ suspenso: true }) } });
+        responderSucesso(esperarRequisicao(montado.http, 'GET', '/ia/disponibilidade'), { estado: EstadoIaEnum.NO_AR });
+        responderSucesso(esperarRequisicao(montado.http, 'GET', '/checkin/situacao'), situacao());
+        await montado.atualizar();
+        expect(texto(montado)).not.toContain('Check-ins suspensos');
+    });
+});
+
 describe('CheckinPage — fechar', () => {
     it('embutida (diálogo do Project): não tem toast próprio e avisa "encerrado" em vez de fechar a janela', async () => {
         const montado = await montarCheckin({ situacao: situacao({ suspenso: true }), embutido: true });

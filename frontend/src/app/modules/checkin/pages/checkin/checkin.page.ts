@@ -101,8 +101,16 @@ export class CheckinPage implements OnInit {
 
     /** Dentro do diálogo do Project (em vez de numa janela própria). */
     readonly embutido = input(false);
-    /** Embutida: a descrição foi registrada, os check-ins foram suspensos ou não havia o que fazer. O diálogo pode sumir. */
-    readonly encerrado = output<void>();
+    /**
+   * Embutida: a situação que a janelinha já consultou e que a fez abrir (task 336). Com ela a tela não consulta de novo ao nascer; sem ela
+   * (a rota `/checkin`, o Project Desktop) a tela consulta sozinha.
+   */
+    readonly situacaoInicial = input<CheckinSituacaoConsultadaDto | null>(null);
+    /**
+   * Embutida: a descrição foi registrada, os check-ins foram suspensos ou não havia o que fazer. O diálogo pode sumir. Leva a última situação que a
+   * tela conferiu (task 336), para a janelinha agendar o próximo horário sem consultar de novo; `null` se a tela não tem nenhuma.
+   */
+    readonly encerrado = output<CheckinSituacaoConsultadaDto | null>();
     /** Aberta pela janelinha do Project Desktop (sem moldura, que o desktop fecha quando a página avisa). */
     readonly noDesktop = ponteDoDesktop() !== null;
 
@@ -203,7 +211,9 @@ export class CheckinPage implements OnInit {
 
     ngOnInit(): void {
         this.iaDisponibilidade.carregar();
-        this.carregar();
+        const situacaoDaJanelinha = this.embutido() ? this.situacaoInicial() : null;
+        if (situacaoDaJanelinha) this.abrirCom(situacaoDaJanelinha);
+        else this.carregar();
     }
 
     carregar(): void {
@@ -217,16 +227,21 @@ export class CheckinPage implements OnInit {
                     this.estadoDaSituacao.set('ERRO');
                     return;
                 }
-                this.situacao.set(dados);
-                this.execucaoDaAbertura = dados.execucao?.id ?? null;
-                this.estadoDaSituacao.set(decidirEstado(dados, null));
-                if (this.estadoDaSituacao() === 'EM_ANDAMENTO') this.comecarAConferir();
+                this.abrirCom(dados);
             },
             error: () => {
                 this.erroDeCarga.set(true);
                 this.estadoDaSituacao.set('ERRO');
             },
         });
+    }
+
+    /** A situação com que a tela abre: a que ela consultou ou a que a janelinha entregou. */
+    private abrirCom(dados: CheckinSituacaoConsultadaDto): void {
+        this.situacao.set(dados);
+        this.execucaoDaAbertura = dados.execucao?.id ?? null;
+        this.estadoDaSituacao.set(decidirEstado(dados, null));
+        if (this.estadoDaSituacao() === 'EM_ANDAMENTO') this.comecarAConferir();
     }
 
     /** O usuário mexeu na área de rolagem (roda, toque, tecla ou clique): o próximo evento de rolagem é dele. */
@@ -317,7 +332,7 @@ export class CheckinPage implements OnInit {
     fechar(): void {
         this.pararDeConferir();
         if (this.embutido()) {
-            this.encerrado.emit();
+            this.encerrado.emit(this.situacao());
             return;
         }
         const desktop = ponteDoDesktop();

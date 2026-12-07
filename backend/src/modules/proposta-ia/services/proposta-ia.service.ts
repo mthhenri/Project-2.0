@@ -35,7 +35,9 @@ import { UnauthorizedAccessException } from '../../../core/exceptions/unauthoriz
 import { dataNoFuso } from '../../chat/domain/chat-conversa';
 import { ConfiguracaoIaService } from '../../configuracao-ia/services/configuracao-ia.service';
 import { JwtPayload } from '../../autenticacao/domain/interfaces/jwt-payload.interface';
+import { propostaTemAlvoDeTrabalho } from '../domain/alvo-de-trabalho';
 import { ExecutorPropostaIaRegistro } from '../domain/executor-proposta-ia';
+import { RotaPropriaPropostaIaRegistro } from '../domain/rota-propria-proposta-ia';
 import { PropostaObsoletaException } from '../domain/proposta-obsoleta.exception';
 import { PropostaIaRepository } from '../repositories/proposta-ia.repository';
 
@@ -64,6 +66,7 @@ export class PropostaIaService {
         private readonly executores: ExecutorPropostaIaRegistro,
         private readonly configService: ConfigService,
         private readonly configuracaoIaService: ConfiguracaoIaService,
+        private readonly rotasProprias: RotaPropriaPropostaIaRegistro,
     ) {}
 
     /** Uso interno (ferramentas da IA): não há rota para criar. O tipo precisa ter executor e os dados precisam servir a ele. */
@@ -102,12 +105,28 @@ export class PropostaIaService {
         }
     }
 
+    /** Ler é mais largo que resolver só onde o executor diz (`podeAcompanhar`, task 369): o cartão da conversa do plano para quem não edita a aba. */
     async recuperarPorId(id: number, usuarioAtivo: JwtPayload): Promise<StandardResponse<PropostaIaRecuperadaDto>> {
+        const encontrada = await this.propostaIaRepositorio.recuperarPorId(id);
+        if (encontrada && encontrada.usuarioId !== usuarioAtivo.sub && (await this.outraPessoaPodeAcompanhar(encontrada, usuarioAtivo))) {
+            return { sucesso: true, dados: await this.expirarSeDeDiaAnterior(encontrada), mensagem: 'Proposta recuperada com sucesso' };
+        }
         const proposta = await this.obterDoUsuario(id, usuarioAtivo);
         return { sucesso: true, dados: proposta, mensagem: 'Proposta recuperada com sucesso' };
     }
 
     async confirmar(id: number, usuarioAtivo: JwtPayload): Promise<StandardResponse<PropostaIaConfirmadaDto>> {
+        const proposta = await this.obterDoUsuario(id, usuarioAtivo);
+        await this.validarForaDeRotaPropria(proposta);
+        const resolvida = await this.resolver(proposta, proposta.dados, StatusPropostaIaEnum.CONFIRMADA, usuarioAtivo);
+        return { sucesso: true, dados: resolvida, mensagem: 'Proposta confirmada com sucesso' };
+    }
+
+    /**
+   * Confirma a proposta de gravar um resumo do chat em grupo (task 365). Só `GrupoResumoIaService.confirmarProposta` chama, depois de conferir quem é
+   * membro agora; ela marca o resumo como gravado e avisa o chat. A rota geral (`confirmar`, `ajustar`, `desfazer` e os do grupo) recusa essa proposta.
+   */
+    async confirmarDoResumo(id: number, usuarioAtivo: JwtPayload): Promise<StandardResponse<PropostaIaConfirmadaDto>> {
         const proposta = await this.obterDoUsuario(id, usuarioAtivo);
         const resolvida = await this.resolver(proposta, proposta.dados, StatusPropostaIaEnum.CONFIRMADA, usuarioAtivo);
         return { sucesso: true, dados: resolvida, mensagem: 'Proposta confirmada com sucesso' };
@@ -115,6 +134,7 @@ export class PropostaIaService {
 
     async ajustar(id: number, dto: PropostaIaAjustarDto, usuarioAtivo: JwtPayload): Promise<StandardResponse<PropostaIaAjustadaDto>> {
         const proposta = await this.obterDoUsuario(id, usuarioAtivo);
+        await this.validarForaDeRotaPropria(proposta);
         // A proposta de outra pessoa (a alteração de trecho do plano, de quem edita o plano) aceita o texto ajustado, mas não muda o alvo:
         // trocar o plano ou a aba faria o executor agir em outro lugar do que a IA propôs a quem a chamou.
         if (proposta.usuarioId !== usuarioAtivo.sub) {
@@ -161,6 +181,7 @@ export class PropostaIaService {
     /** Só depois de confirmada (ou ajustada) e dentro do prazo (task 194): aplica a ação inversa do executor. Se já não for seguro, a proposta continua como estava. */
     async desfazer(id: number, usuarioAtivo: JwtPayload): Promise<StandardResponse<PropostaIaDesfeitaDto>> {
         const proposta = await this.obterDoUsuario(id, usuarioAtivo);
+        await this.validarForaDeRotaPropria(proposta);
         const situacaoAtual = proposta.status;
         if (situacaoAtual !== StatusPropostaIaEnum.CONFIRMADA && situacaoAtual !== StatusPropostaIaEnum.AJUSTADA) {
             throw new BusinessException('Só é possível desfazer uma proposta confirmada');
@@ -318,19 +339,32 @@ export class PropostaIaService {
     }
 
     /**
-     * Uma proposta do `@IA` do chat entre colaboradores (task 315) para quem participa da conversa. Quem chama já conferiu que a proposta está numa resposta da IA
-     * da conversa de quem olha; aqui a proposta precisa ser de quem chamou a IA. Quem a criou e quem tem visibilidade total (gestor, administrador e auxiliar)
-     * a veem; a outra pessoa só se o executor do tipo disser que ela vê o alvo (`podeVer`). Sem acesso, nenhum dado da proposta volta. Só o dono resolve.
+     * Uma proposta do `@PIA` do chat entre colaboradores (task 315) para quem participa da conversa. Quem chama já conferiu que a proposta está numa resposta da IA
+     * da conversa de quem olha; aqui a proposta precisa ser de quem chamou a IA. Quem a criou a vê; quem tem visibilidade total (gestor, administrador e auxiliar)
+     * a vê quando o alvo é demanda, atividade ou execução (task 395); nos demais casos, a outra pessoa só a vê se o executor do tipo disser que ela vê o alvo
+     * (`podeVer`; sem ele, não vê). Sem acesso, nenhum dado da proposta volta. Só o dono resolve.
      */
     async recuperarParaParticipante(dto: PropostaIaParticipanteRecuperarDto, usuarioAtivo: JwtPayload): Promise<MensagemDiretaPropostaRecuperadaDto> {
         const encontrada = await this.propostaIaRepositorio.recuperarPorId(dto.id);
         if (!encontrada || encontrada.usuarioId !== dto.chamadaPorUsuarioId) throw new ResourceNotFoundException('Proposta');
         const ehDono = encontrada.usuarioId === usuarioAtivo.sub;
-        if (!ehDono && !temVisibilidadeTotal(usuarioAtivo.tipo) && !(await this.outraPessoaPodeVer(encontrada, usuarioAtivo))) {
+        // A visão total só encurta o caminho quando o alvo é demanda, atividade ou execução (task 395); nos demais vale o `podeVer` do executor.
+        const vistaPorTipo = temVisibilidadeTotal(usuarioAtivo.tipo) && propostaTemAlvoDeTrabalho(encontrada.tipo);
+        if (!ehDono && !vistaPorTipo && !(await this.outraPessoaPodeVer(encontrada, usuarioAtivo))) {
             return { propostaId: dto.id, acessivel: false, podeResolver: false, proposta: null };
         }
         const proposta = await this.expirarSeDeDiaAnterior(encontrada);
         return { propostaId: dto.id, acessivel: true, podeResolver: ehDono, proposta };
+    }
+
+    /**
+   * A proposta de gravar um resumo do chat em grupo não passa pela rota geral (task 365): por ela a documentação seria gravada sem marcar o resumo nem
+   * avisar o chat, e desfeita sem que o resumo voltasse a poder ser gravado. Recusar continua livre (não grava nada, e o resumo pode virar proposta de novo).
+   * Quem guarda o vínculo é o módulo do resumo, que se registra no `RotaPropriaPropostaIaRegistro`.
+   */
+    private async validarForaDeRotaPropria(proposta: PropostaIaResumoDto): Promise<void> {
+        const mensagem = await this.rotasProprias.recuperarMensagemDaRota({ id: proposta.id });
+        if (mensagem !== null) throw new BusinessException(mensagem);
     }
 
     /** Proposta do usuário; uma `PENDENTE` de dia anterior vira `EXPIRADA` ao ser lida (sem job). */
@@ -357,7 +391,19 @@ export class PropostaIaService {
         return proposta;
     }
 
-    /** O executor do tipo deixa outra pessoa resolver a proposta (a alteração de trecho do plano é de quem edita o plano)? */
+    /**
+   * O executor do tipo deixa outra pessoa ler a proposta, só leitura (task 369: quem acessa o plano lê o cartão do trecho na conversa do plano, mesmo
+   * sem poder editar a aba)? Sem o método, ou com falha, não lê.
+   */
+    private async outraPessoaPodeAcompanhar(proposta: PropostaIaResumoDto, usuarioAtivo: JwtPayload): Promise<boolean> {
+        try {
+            const executor = this.executores.obter(proposta.tipo);
+            return (await executor.podeAcompanhar?.(proposta.dados, usuarioAtivo)) ?? false;
+        } catch {
+            return false;
+        }
+    }
+
     /** O executor do tipo diz que a outra pessoa da conversa vê o alvo da proposta (task 315)? Sem o método, ou com falha, não vê. */
     private async outraPessoaPodeVer(proposta: PropostaIaResumoDto, usuarioAtivo: JwtPayload): Promise<boolean> {
         try {
@@ -368,6 +414,7 @@ export class PropostaIaService {
         }
     }
 
+    /** O executor do tipo deixa outra pessoa resolver a proposta (a alteração de trecho do plano é de quem edita a aba; task 369)? */
     private async outraPessoaPodeResolver(proposta: PropostaIaResumoDto, usuarioAtivo: JwtPayload): Promise<boolean> {
         try {
             const executor = this.executores.obter(proposta.tipo);

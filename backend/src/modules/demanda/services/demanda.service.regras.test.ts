@@ -156,6 +156,42 @@ test('criar: o pai precisa existir, ser do mesmo projeto e ser estrutural', asyn
     for (const repo of [inexistente, outroProjeto, naoEstrutural]) assert.equal(gravou(repo), false);
 });
 
+/** Dublê que respeita o filtro de acesso: a demanda 10 é do projeto 7, em que o desenvolvedor trabalha; a 5 é pai de outro projeto, sem acesso. */
+function repositorioComPaiDeOutroProjeto() {
+    const filtros: unknown[] = [];
+    const repo = repositorio({
+        recuperar: async ({ id }: { id: number }, filtro?: { usuarioId: number }) => {
+            filtros.push(filtro);
+            if (id === 10) return DEMANDA;
+            if (id === 5) return filtro === undefined ? { ...PAI_ESTRUTURAL, projetoId: 999 } : null;
+            return null;
+        },
+    });
+    return { repo, filtros };
+}
+
+const respondeComoInexistente = (erro: unknown) =>
+    erro instanceof ResourceNotFoundException && !JSON.stringify(erro.getResponse()).includes('mesmo projeto');
+
+test('criar: pai de projeto sem acesso responde 404, igual ao inexistente, sem confirmar que existe (task 383)', async () => {
+    const { repo, filtros } = repositorioComPaiDeOutroProjeto();
+    await assert.rejects(() => criarServico(repo, tagExistente, usuarioExistente).criar({ ...DADOS_CRIAR, demandaPaiId: 5 }, DESENVOLVEDOR), respondeComoInexistente);
+    assert.deepEqual(filtros, [{ usuarioId: 3 }]);
+    assert.equal(gravou(repo), false);
+
+    // O gestor enxerga tudo: lê sem filtro e recebe a regra do mesmo projeto.
+    const gestor = repositorioComPaiDeOutroProjeto();
+    await assert.rejects(() => criarServico(gestor.repo, tagExistente, usuarioExistente).criar({ ...DADOS_CRIAR, demandaPaiId: 5 }, GESTOR), BusinessException);
+    assert.deepEqual(gestor.filtros, [undefined]);
+});
+
+test('alterar: novo pai de projeto sem acesso responde 404, igual ao inexistente (task 383)', async () => {
+    const { repo, filtros } = repositorioComPaiDeOutroProjeto();
+    await assert.rejects(() => criarServico(repo).alterar({ id: 10, demandaPaiId: 5 }, DESENVOLVEDOR), respondeComoInexistente);
+    assert.deepEqual(filtros.at(-1), { usuarioId: 3 });
+    assert.equal(gravou(repo), false);
+});
+
 test('criar: gestor e desenvolvedor atribuem tags na criação (o desenvolvedor vira membro da demanda criada)', async () => {
     const comTags = repositorio();
     await criarServico(comTags, tagExistente, usuarioExistente).criar({ ...DADOS_CRIAR, tagIds: [1, 2] }, GESTOR);

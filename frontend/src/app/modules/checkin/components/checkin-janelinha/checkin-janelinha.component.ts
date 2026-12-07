@@ -32,7 +32,13 @@ export class CheckinJanelinhaComponent implements OnInit {
     private readonly execucaoAtiva = inject(ExecucaoAtivaService);
     private readonly destroyRef = inject(DestroyRef);
 
+    /**
+   * A situação que decide se o diálogo aparece. Fica separada da do `CheckinService` de propósito: com o diálogo aberto, a tela do check-in confere a
+   * situação e mostra "registrado" por alguns segundos antes de avisar `encerrado`; o diálogo não pode sumir no meio disso.
+   */
     private readonly situacao = signal<CheckinSituacaoConsultadaDto | null>(null);
+    /** A situação que abriu o diálogo, entregue à tela do check-in para ela não consultar de novo (task 336). */
+    readonly situacaoAtual = this.situacao.asReadonly();
     private temporizadorNoHorario: ReturnType<typeof setTimeout> | null = null;
 
     readonly visivel = computed(() => deveMostrarJanelinha(this.situacao(), this.iaDisponibilidade.estado()));
@@ -71,8 +77,17 @@ export class CheckinJanelinhaComponent implements OnInit {
         this.conferir();
     }
 
-    /** O diálogo avisou que acabou (registrado, suspenso ou sem execução): confere de novo para o próximo horário. */
-    aoEncerrar(): void {
+    /**
+   * O diálogo avisou que acabou (registrado, suspenso ou sem execução) e entregou a última situação que conferiu (task 336): ela já traz o próximo
+   * horário, então basta agendá-lo, sem consultar de novo. Se a tela não tinha uma situação que encerre o disparo, confere como antes.
+   */
+    aoEncerrar(ultima: CheckinSituacaoConsultadaDto | null): void {
+        if (ultima && !ultima.disparado) {
+            this.situacao.set(ultima);
+            this.checkinService.registrarSituacao(ultima);
+            this.agendarNoHorario();
+            return;
+        }
         this.situacao.update((atual) => (atual ? { ...atual, disparado: false } : atual));
         this.conferir();
     }

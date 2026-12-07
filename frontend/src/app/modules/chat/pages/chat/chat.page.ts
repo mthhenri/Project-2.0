@@ -16,6 +16,7 @@ import { PropostaCartaoComponent } from '../../components/proposta-cartao/propos
 import { PropostaGrupoComponent } from '../../components/proposta-grupo/proposta-grupo.component';
 import { DemandaLeituraComponent } from '../../components/demanda-leitura/demanda-leitura.component';
 import { MinhasDemandasComponent } from '../../components/minhas-demandas/minhas-demandas.component';
+import { MinhasDemandasEstadoService } from '../../services/minhas-demandas-estado.service';
 import { SugestoesComponent } from '../../components/sugestoes/sugestoes.component';
 import { LateralTrilhoComponent } from '../../components/lateral-trilho/lateral-trilho.component';
 import { MensagemDoSeletor, SeletorComponent } from '../../components/seletor/seletor.component';
@@ -105,9 +106,12 @@ const JANELA_DA_INTERACAO_MS = 400;
     ],
     templateUrl: './chat.page.html',
     styleUrl: './chat.page.scss',
+    // A lista "Minhas demandas" vive com a página, fora do `@if` que monta e desmonta a lateral (task 451).
+    providers: [MinhasDemandasEstadoService],
 })
 export class ChatPage implements OnInit {
     private readonly chatService = inject(ChatService);
+    private readonly minhasDemandas = inject(MinhasDemandasEstadoService);
     private readonly messageService = inject(MessageService);
     private readonly iaDisponibilidade = inject(IaDisponibilidadeService);
     private readonly roteador = inject(Router);
@@ -119,6 +123,7 @@ export class ChatPage implements OnInit {
     private readonly avataresDaPia = viewChildren(AvatarDaPiaDirective);
     private readonly seletor = viewChild(SeletorComponent);
     private readonly documento = viewChild(PlanoDocumentoComponent);
+    private readonly demandaAberta = viewChild(DemandaLeituraComponent);
     private readonly areaDoChat = viewChild<ElementRef<HTMLElement>>('area');
     private readonly planoService = inject(PlanoService);
     private readonly pad = inject(PadService);
@@ -152,8 +157,8 @@ export class ChatPage implements OnInit {
     readonly lateralRecolhida = signal(this.lerLateralRecolhida());
     /** O trilho da lateral recolhida está à vista (o documento do plano não recolhe). */
     readonly trilhoVisivel = computed(() => this.modo() === ModoDoChatEnum.PERGUNTAS && this.lateralRecolhida());
-    /** Quantas demandas a lista tem em aberto: o número do trilho. Guarda o último valor enquanto uma demanda está aberta. */
-    readonly quantidadeDeDemandas = signal(0);
+    /** Quantas demandas a lista tem em aberto: o número do trilho. A lista vive com a página, então o valor segue com uma demanda aberta. */
+    readonly quantidadeDeDemandas = computed(() => this.minhasDemandas.itens().length);
     /** Parte do espaço (%) que o documento ocupa; a pessoa a escolhe arrastando o divisor e o valor fica lembrado. */
     readonly larguraDocumento = signal(this.lerLarguraDoDocumento());
     readonly arrastandoDivisor = signal(false);
@@ -244,6 +249,15 @@ export class ChatPage implements OnInit {
         if (proposta.tipo === TipoPropostaIaEnum.ALTERAR_TRECHO_PLANO && mudouODocumento) this.documento()?.recarregarDepoisDaIa();
         // Confirmar ou desfazer uma anotação mexe no pad no servidor: a aba Anotações se relê.
         if (proposta.tipo === TipoPropostaIaEnum.ANOTAR_PAD && mudouODocumento) this.pad.recarregarSecoesSemMudancaLocal();
+        // Confirmar, ajustar ou desfazer pode iniciar ou pausar execução, criar atividade ou mexer na demanda: a lista e a demanda aberta se relêem (task 451).
+        const mudouAlgo = mudouODocumento || proposta.status === StatusPropostaIaEnum.AJUSTADA;
+        if (mudouAlgo) this.relerDemandasDepoisDaIa();
+    }
+
+    /** A lista "Minhas demandas" e a demanda aberta, se houver, se relêem depois de uma proposta concluída (task 451). */
+    private relerDemandasDepoisDaIa(): void {
+        this.minhasDemandas.carregar();
+        this.demandaAberta()?.recarregarDepoisDaIa();
     }
 
     /** A última mensagem é a do sistema (falha): oferece "Tentar de novo". */
@@ -855,6 +869,8 @@ export class ChatPage implements OnInit {
                 const resposta = this.aoVivo();
                 const mensagem = this.paraTela(evento.mensagem);
                 mensagem.propostaIds = [...new Set([...(resposta?.propostaIds ?? []), ...mensagem.propostaIds])];
+                // Uma resposta com proposta pode ter sido feita pela IA na hora ("Faz e avisa", task 228): o evento não diz qual, então a lista se relê (task 451).
+                if (this.destinoDaResposta === 'DIA' && mensagem.propostaIds.length > 0) this.relerDemandasDepoisDaIa();
                 // A mesma chave faz a lista trocar a resposta em andamento pela gravada sem recriar o elemento nem os cartões.
                 if (resposta) mensagem.chave = resposta.chave;
                 this.atualizarMensagensDoDestino((lista) => [...lista, mensagem]);

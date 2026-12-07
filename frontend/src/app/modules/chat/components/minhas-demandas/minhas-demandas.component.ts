@@ -12,16 +12,15 @@ import { DemandaBarraHorasComponent } from '../../../demanda/components/demanda-
 import { DemandaStatusMarcaComponent } from '../../../demanda/components/demanda-status-marca/demanda-status-marca.component';
 import { OPCOES_STATUS_DEMANDA } from '../../../demanda/constants/demanda-cores.constants';
 import { DemandaService } from '../../../demanda/services/demanda.service';
+import { MinhasDemandasEstadoService } from '../../services/minhas-demandas-estado.service';
 import { percentualDesenvolvidas, rotuloDesenvolvidas } from '../../utils/minhas-demandas.util';
-
-/** Quantas demandas a lateral pede à API. */
-const QUANTIDADE_DE_DEMANDAS = 20;
 
 /**
  * "Minhas demandas" (task 245): a lateral à direita do chat, com as últimas demandas que o usuário executou — caminho, barra de horas e quantas
  * atividades estão desenvolvidas. Só entram as que estão em aberto (sem CONCLUIDA nem CANCELADA). Clicar numa abre a demanda ao lado da conversa (a página
  * do chat decide); o botão direito troca o status dela ou, quando o usuário é membro dela, sai da demanda (com "Desfazer"). Análogo: o seletor do chat para o
- * desenho dos itens e a Árvore de demandas (task 239) para a barra de horas e a bolinha de status.
+ * desenho dos itens e a Árvore de demandas (task 239) para a barra de horas e a bolinha de status. Os itens vivem no `MinhasDemandasEstadoService`, da página
+ * do chat (task 451): o componente é desmontado ao abrir uma demanda ou ir a Planejamento, e remontá-lo não pede a lista de novo.
  */
 @Component({
     selector: 'app-chat-minhas-demandas',
@@ -41,16 +40,13 @@ export class MinhasDemandasComponent implements OnInit {
     /** Depois da primeira carga: a demanda em que há execução rodando, para a página abri-la por padrão. */
     readonly emExecucaoEncontrada = output<number>();
 
-    readonly itens = signal<DemandaExecutadaResumoDto[]>([]);
-    readonly carregando = signal(true);
+    private readonly estado = inject(MinhasDemandasEstadoService);
+    readonly itens = this.estado.itens;
+    readonly carregando = this.estado.carregando;
 
     /** O botão "»" do cabeçalho: a página recolhe a lateral num trilho (task 496). */
     readonly recolher = output<void>();
-    /** Quantas demandas estão em aberto na lista, a cada carga ou mudança: o número do trilho da lateral recolhida (task 496). */
-    readonly quantidade = output<number>();
-    readonly erro = signal(false);
-
-    private avisouExecucao = false;
+    readonly erro = this.estado.erro;
 
     /** O menu do botão direito da demanda sob o cursor. */
     readonly itensMenu = signal<MenuItem[]>([]);
@@ -60,34 +56,16 @@ export class MinhasDemandasComponent implements OnInit {
     readonly percentualDesenvolvidas = percentualDesenvolvidas;
 
     ngOnInit(): void {
-        this.carregar();
+        this.estado.carregarSeNecessario((demandaId) => this.emExecucaoEncontrada.emit(demandaId));
     }
 
-    /** Troca a lista e já avisa a contagem: a demanda da execução pode abrir em seguida e desmontar a lista (task 496). */
     private definirItens(itens: DemandaExecutadaResumoDto[]): void {
         this.itens.set(itens);
-        this.quantidade.emit(itens.length);
     }
 
+    /** Lê a lista de novo (o botão do cabeçalho, "Tentar de novo" e o desfazer de "Sair da demanda"). */
     carregar(): void {
-        this.carregando.set(true);
-        this.erro.set(false);
-        this.demandaService.listarExecutadas(QUANTIDADE_DE_DEMANDAS).subscribe({
-            next: (resposta) => {
-                const itens = resposta.dados ?? [];
-                this.definirItens(itens);
-                this.carregando.set(false);
-                const rodando = itens.find((item) => item.executando);
-                if (rodando && !this.avisouExecucao) {
-                    this.avisouExecucao = true;
-                    this.emExecucaoEncontrada.emit(rodando.demandaId);
-                }
-            },
-            error: () => {
-                this.erro.set(true);
-                this.carregando.set(false);
-            },
-        });
+        this.estado.carregar((demandaId) => this.emExecucaoEncontrada.emit(demandaId));
     }
 
     /** Abre o menu da demanda: trocar o status e, se o usuário é membro dela (`souMembro`), sair dela. */

@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AutorMensagemDiretaEnum, EstadoIaEnum, GrupoResumoIaDestinoEnum, LINHA_DE_RESUMO_POR_IA, MensagemDiretaEventoPublicarDto, TipoGrupoEnum, TipoPropostaIaEnum, TRECHO_DE_CODIGO_OMITIDO } from '@project20/shared';
+import { AutorMensagemDiretaEnum, EstadoIaEnum, GrupoResumoIaDestinoEnum, LINHA_DE_RESUMO_POR_IA, MensagemDiretaEventoPublicarDto, StatusPropostaIaEnum, TipoGrupoEnum, TipoPropostaIaEnum, TRECHO_DE_CODIGO_OMITIDO } from '@project20/shared';
 import { BusinessException } from '../../../core/exceptions/business.exception';
 import { UnauthorizedAccessException } from '../../../core/exceptions/unauthorized-access.exception';
 import { AtividadeRepository } from '../../atividade/repositories/atividade.repository';
@@ -45,11 +45,18 @@ function montar(conexao: ConexaoTeste, estadoDaIa = EstadoIaEnum.NO_AR) {
         obterAtiva: async () => ({ cadeiaRapido: [{ modelo: 'modelo-x' }] }),
         listarPrecos: async () => [{ modelo: 'modelo-x', precoEntradaMilhao: 1, precoSaidaMilhao: 5, precoCacheMilhao: 0 }],
     };
+    const propostas = criarRepositorio(PropostaIaRepository, conexao);
     const propostaIaService = {
-        // A proposta é gravada de verdade (o resumo guarda a chave dela); confirmar e recusar só registram, porque o executor é de outro módulo.
-        criar: async (dto: Record<string, unknown>) => { recebido.propostas.push(dto); return criarRepositorio(PropostaIaRepository, conexao).criar(dto as never); },
-        confirmar: async (id: number) => { recebido.confirmadas.push(id); return { sucesso: true }; },
-        recusar: async (id: number) => { recebido.recusadas.push(id); return { sucesso: true }; },
+        // A proposta é gravada de verdade (o resumo guarda a chave dela) e recusar a expira de verdade; confirmar só registra, porque o executor é de outro módulo.
+        criar: async (dto: Record<string, unknown>) => { recebido.propostas.push(dto); return propostas.criar(dto as never); },
+        recuperarPorId: async (id: number) => ({ sucesso: true, dados: await propostas.recuperarPorId(id) }),
+        confirmarDoResumo: async (id: number) => { recebido.confirmadas.push(id); return { sucesso: true }; },
+        recusar: async (id: number) => {
+            recebido.recusadas.push(id);
+            const proposta = await propostas.recuperarPorId(id);
+            await propostas.transitar({ id, usuarioId: proposta!.usuarioId, de: [StatusPropostaIaEnum.PENDENTE], para: StatusPropostaIaEnum.EXPIRADA });
+            return { sucesso: true };
+        },
     };
     const armazenamento = new MensagemDiretaPostgresRepository(conexao);
     const grupos = criarRepositorio(GrupoRepository, conexao);
@@ -246,6 +253,24 @@ testarComBanco('recusar a proposta não grava nada e o resumo pode virar propost
     assert.deepEqual(recebido.recusadas, [proposta.propostaId]);
     assert.equal(recebido.confirmadas.length, 0);
     assert.ok((await service.criarProposta({ grupoId: canal.grupoId, resumoId: criado.resumoId, texto: criado.texto }, como(ana))).dados!.propostaId > proposta.propostaId);
+});
+
+testarComBanco('pedir a proposta de novo recusa a anterior ainda pendente: só a última fica ligada ao resumo (task 365)', async (conexao) => {
+    const { service, grupoService, armazenamento, recebido, resumos } = montar(conexao);
+    const { ana, raiz } = await cenario(conexao);
+    const canal = (await grupoService.criarCanal(demanda(raiz.id), como(ana))).dados!.grupo;
+    await escrever(armazenamento, canal.grupoId, ana.id, 'conversa');
+    const criado = (await service.resumir({ grupoId: canal.grupoId, ...periodoAberto, enviaCodigo: false }, como(ana))).dados!;
+
+    const primeira = (await service.criarProposta({ grupoId: canal.grupoId, resumoId: criado.resumoId, texto: criado.texto }, como(ana))).dados!;
+    const segunda = (await service.criarProposta({ grupoId: canal.grupoId, resumoId: criado.resumoId, texto: criado.texto }, como(ana))).dados!;
+
+    assert.deepEqual(recebido.recusadas, [primeira.propostaId], 'a primeira, que ficaria pendente sem vínculo, é recusada');
+    const propostas = criarRepositorio(PropostaIaRepository, conexao);
+    assert.equal((await propostas.recuperarPorId(primeira.propostaId))!.status, StatusPropostaIaEnum.EXPIRADA);
+    assert.equal((await propostas.recuperarPorId(segunda.propostaId))!.status, StatusPropostaIaEnum.PENDENTE);
+    assert.equal((await resumos.recuperarResumo({ resumoId: criado.resumoId, grupoId: canal.grupoId }))!.propostaIaId, segunda.propostaId);
+    assert.equal(await resumos.validarVinculoComProposta({ id: segunda.propostaId }), true);
 });
 
 testarComBanco('canal de projeto: a demanda de destino é obrigatória e precisa ser do projeto e editável por quem pede', async (conexao) => {

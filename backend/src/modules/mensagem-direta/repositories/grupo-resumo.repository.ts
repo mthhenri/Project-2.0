@@ -97,6 +97,29 @@ export class GrupoResumoRepository extends BaseRepository<GrupoResumoIaRegistrad
         return (await this.recuperarResumo({ resumoId: criados[0].id, grupoId: dto.grupoId })) as GrupoResumoIaRegistrado;
     }
 
+    /**
+   * Se a proposta é a de gravar um resumo do chat em grupo (`grupo_resumo.proposta_ia_id`, task 365). Essa proposta só se resolve pela rota do resumo,
+   * que confere quem é membro agora, marca o resumo como gravado e avisa o chat.
+   */
+    async validarVinculoComProposta(dados: { id: number }): Promise<boolean> {
+        const vinculos = await this.executarConsulta<{ existe: boolean }>(
+            `
+                SELECT
+                    EXISTS (
+                        SELECT
+                            1
+                        FROM
+                            grupo_resumo
+                        WHERE
+                            grupo_resumo.proposta_ia_id = :id
+                            AND grupo_resumo.is_deleted = false
+                    ) AS existe
+            `,
+            { id: dados.id },
+        );
+        return vinculos[0].existe;
+    }
+
     /** O resumo com esse id **neste grupo**; `null` quando não existe ou é de outro grupo. */
     async recuperarResumo(dto: GrupoResumoIaInternoRecuperarDto): Promise<GrupoResumoIaRegistrado | null> {
         const encontrados = await this.executarConsulta<GrupoResumoIaRegistrado>(

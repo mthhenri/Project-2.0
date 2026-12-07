@@ -22,6 +22,7 @@ import {
     NivelIaEnum,
     ReferenciaMensagemDiretaEnum,
     StandardResponse,
+    StatusPropostaIaEnum,
     TipoGrupoEnum,
     TipoPropostaIaEnum,
     montarConversaGrupoId,
@@ -37,6 +38,7 @@ import { IaException, traduzirFalhaDeIa } from '../../ia/domain/ia.exception';
 import { IaResposta } from '../../ia/domain/ia.tipos';
 import { IaService } from '../../ia/services/ia.service';
 import { IaUsoService } from '../../ia-custo/services/ia-uso.service';
+import { RotaPropriaPropostaIa } from '../../proposta-ia/domain/rota-propria-proposta-ia';
 import { PropostaIaService } from '../../proposta-ia/services/proposta-ia.service';
 import {
     INSTRUCOES_DO_FECHAMENTO_DO_RESUMO,
@@ -76,7 +78,10 @@ interface PeriodoLido {
  * (`ALTERAR_DEMANDA`, acrescentando ao fim) que a pessoa confirma ou recusa; ao confirmar, o canal recebe a mensagem do sistema com o cartão da demanda.
  */
 @Injectable()
-export class GrupoResumoIaService {
+export class GrupoResumoIaService implements RotaPropriaPropostaIa {
+    /** Recusa da rota geral de propostas para a proposta que grava um resumo (task 365). */
+    readonly mensagem = 'Esta proposta grava um resumo do chat: resolva-a pelo cartão do resumo, no chat';
+
     private readonly logger = new Logger(GrupoResumoIaService.name);
 
     constructor(
@@ -90,6 +95,11 @@ export class GrupoResumoIaService {
         private readonly propostaIaService: PropostaIaService,
         private readonly eventosService: MensagemDiretaEventosService,
     ) {}
+
+    /** Se a proposta é a de gravar um resumo deste módulo; a rota geral de propostas pergunta antes de confirmar, ajustar ou desfazer (task 365). */
+    async validarPropostaDaRota(dados: { id: number }): Promise<boolean> {
+        return this.resumoRepositorio.validarVinculoComProposta(dados);
+    }
 
     /** O que abre o diálogo: o fim do último resumo do grupo e onde este pode ser gravado. */
     async recuperarOpcoes(dto: GrupoResumoIaRecuperarDto, usuarioAtivo: JwtPayload): Promise<StandardResponse<GrupoResumoIaRecuperadoDto>> {
@@ -243,6 +253,13 @@ export class GrupoResumoIaService {
             throw new UnauthorizedAccessException('Você não pode editar esta demanda: o resumo só pode ser copiado');
         }
 
+        // A proposta anterior ainda pendente deste resumo é recusada antes de nascer a nova (task 365): o resumo guarda só a última, e uma pendente
+        // sem vínculo escaparia da regra que obriga a resolver a proposta do resumo pela rota dele.
+        if (resumo.propostaIaId !== null) {
+            const anterior = (await this.propostaIaService.recuperarPorId(resumo.propostaIaId, usuarioAtivo)).dados;
+            if (anterior?.status === StatusPropostaIaEnum.PENDENTE) await this.propostaIaService.recusar(resumo.propostaIaId, usuarioAtivo);
+        }
+
         const textoAcrescentado = montarBlocoDaDocumentacao(dto.texto, resumo.inicioData, resumo.fimData, new Date());
         const proposta = await this.propostaIaService.criar({ usuarioId: usuarioAtivo.sub, tipo: TipoPropostaIaEnum.ALTERAR_DEMANDA, dados: { demandaId, acrescentarDocumentacao: textoAcrescentado } });
         await this.resumoRepositorio.marcarProposta({ resumoId: resumo.resumoId, propostaIaId: proposta.id, demandaId });
@@ -256,7 +273,7 @@ export class GrupoResumoIaService {
         if (resumo.gravadaData) throw new BusinessException('Este resumo já foi gravado na documentação');
         const demandaId = resumo.demandaId as number;
 
-        await this.propostaIaService.confirmar(dto.propostaId, usuarioAtivo);
+        await this.propostaIaService.confirmarDoResumo(dto.propostaId, usuarioAtivo);
         await this.resumoRepositorio.marcarGravado({ resumoId: resumo.resumoId, gravadaData: new Date() });
 
         const nomeDaDemanda = (await this.demandaRepositorio.recuperar({ id: demandaId }))?.nome ?? `#${demandaId}`;

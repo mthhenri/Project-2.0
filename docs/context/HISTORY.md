@@ -12,6 +12,49 @@
 
 ---
 
+## 2026-12-07 — Tasks 383, 365, 369, 395, 336 e 451: permissões de proposta e demanda pai, check-in e "Minhas demandas" sem consultas repetidas
+
+Itens da guarda-chuva `requisicoes-e-permissoes-correcoes.spec.md` que o autor mandou ajustar/tratar (PRIORITIES "Em seguida").
+
+- **383 (A-082):** a demanda pai é lida com o acesso de quem pede. `DemandaService.recuperarDemandaPai` (filtro do projeto para quem não tem
+  visão total) é usado por `criar`, `alterar` e pela ferramenta `propor_criar_demanda`, que passou a injetar a service no lugar do
+  repository. Pai de projeto alheio é 404 "Demanda pai", igual ao id inexistente; com `projetoPropostaId` a pai é sempre recusada.
+  Contraprova: com a service anterior, 2 testes novos reprovam.
+- **365 (A-061):** a proposta que grava o resumo do grupo não passa pela rota geral: `confirmar`, `ajustar` e `desfazer` recusam quando
+  `grupo_resumo.proposta_ia_id` aponta para ela; recusar continua livre. A primeira versão lia `grupo_resumo` no repository de propostas;
+  a revisão independente apontou a query de outro módulo (CONVENTIONS) e a leitura foi para o `GrupoResumoRepository.validarVinculoComProposta`:
+  o `GrupoResumoIaService` se registra no `RotaPropriaPropostaIaRegistro` (novo, no molde do registro de executores) e a service de propostas
+  pergunta a cada rota registrada, sem depender do módulo do chat. Conferido ao vivo pela API: a rota geral recusa com a mensagem do resumo e
+  recusar expira. O resumo confirma
+  por `confirmarDoResumo`. Decisão tomada aqui: pedir a proposta do resumo de novo recusa antes a anterior ainda pendente, para não
+  sobrar uma proposta órfã que gravaria o resumo pela segunda vez.
+- **369 (A-067):** `AlterarTrechoDoPlanoExecutor.podeResolver` passou a exigir `podeEditarAbaDoPlano` além do acesso ao plano. Como a conversa
+  do plano é compartilhada, o desenvolvedor deixaria de ler o cartão de uma proposta do gestor sobre a descrição do cliente; para não
+  esconder o que já era visível, o contrato do executor ganhou o opcional `podeAcompanhar` (só leitura, usado por `recuperarPorId`) e o
+  executor do trecho o implementa com o acesso ao plano.
+- **395 (A-094):** a spec foi corrigida para `@PIA` (decisão do autor). Em `recuperarParaParticipante`, o atalho da visão total vale só para
+  propostas com alvo de demanda, atividade ou execução (`propostaTemAlvoDeTrabalho`, lista positiva em `proposta-ia/domain`); anotação no
+  pad, justificativa de ponto, trecho de plano, check-in e criar projeto ficam só com o `podeVer`. Teste por tipo pessoal × administrador,
+  gestor e auxiliar; contraprova: com o atalho antigo ele reprova.
+- **336 (A-016, A-017):** a situação do check-in mora num sinal só do `CheckinService`. A página embutida recebe a situação da janelinha
+  (`situacaoInicial`) em vez de consultar; fechar devolve a última situação (`encerrado`) e a janelinha agenda por ela sem novo GET; o
+  "próximo check-in" do menu do perfil lê o sinal e só consulta e conta o relógio com o menu aberto (`aberto`, ligado ao `onShow`/`onHide`
+  do popover).
+- **451 (A-165, A-166):** "Minhas demandas" ficou num estado da página (`MinhasDemandasEstadoService`, provido pela `ChatPage`): voltar à lista
+  não relê. A lista e a demanda aberta (`DemandaLeituraComponent.recarregarDepoisDaIa`, mantendo a aba) são relidas quando uma proposta é
+  confirmada, ajustada ou desfeita e, decisão tomada aqui, no fim de uma resposta da conversa do dia que trouxe proposta (a IA pode ter
+  aplicado sozinha).
+
+Testes: backend unitário 1921/1921 (antes dos ajustes da revisão; depois deles, os arquivos de proposta 78/78); integração do resumo e das
+propostas 35/35 (novo `validarVinculoComProposta` e "pedir de novo recusa a anterior"); frontend 3030/3030 (check-in 82, chat 314); builds verdes; `lint:tudo` sem erros. Revisão independente das
+permissões (subagente `revisor`): nada grave; corrigidos a query de outro módulo, o nome `recusarSeForDoResumo` (agora
+`validarForaDeRotaPropria`), comentários trocados na service e o teste da 395 que não exercitava o `podeVer` de um tipo pessoal; a corrida de
+dois pedidos simultâneos de gravar o resumo ficou em PROBLEMS (P-108), porque a correção pede campo novo num DTO do `shared`. Ao vivo: 336 nos 5 formatos e dois temas (relatório em
+`docs/specs/done/336-checkin-situacao-em-sinal-unico/verificacao.md`; contraprova com o código anterior: fechar fazia mais um GET e o menu
+mostrava "Check-in agora" depois de suspenso); 451 nos mesmos formatos, voltar à lista sem GET (contraprova: um GET a cada volta), relatório
+em `docs/specs/done/451-minhas-demandas-relida-no-evento-certo/verificacao.md`.
+383, 365, 369 e 395 não têm mudança visual. Sem migration. A 415 espera a decisão do autor (motivo no evento ou só o front).
+
 ## 2026-12-07 — Tasks 453 e 484: retomada na conversa do dia e Projetos em páginas de 20
 
 - **453 (A-168):** `ChatPage.executarFluxoDoServidor` (bom dia e retomada) volta `destinoDaResposta` para `'DIA'`. Antes, depois de uma

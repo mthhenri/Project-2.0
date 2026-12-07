@@ -130,6 +130,21 @@ export class DemandaLeituraComponent {
         });
     }
 
+    /**
+   * Relê a demanda e as atividades sem voltar à aba inicial nem mostrar o carregando (task 451): uma proposta concluída pelo chat (iniciar ou pausar
+   * execução, criar atividade, alterar a demanda) muda a marca de execução, o checklist e as horas. Falha mantém o que estava.
+   */
+    recarregarDepoisDaIa(): void {
+        const id = this.demandaId();
+        this.carregarAtividades(id);
+        this.demandaService.recuperar(id).subscribe({
+            next: (resposta) => {
+                if (id === this.demandaId() && resposta.dados) this.demanda.set(resposta.dados);
+            },
+            error: () => undefined,
+        });
+    }
+
     private carregarAtividades(id: number): void {
         // Todas as atividades: o checklist, o total de minutos e a contagem de desenvolvidas saem desta lista, e um teto cortaria os números em silêncio.
         this.atividadeService.listar({ demandaId: id, allRows: true }).subscribe({

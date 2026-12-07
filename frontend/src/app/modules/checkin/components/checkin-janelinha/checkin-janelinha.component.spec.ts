@@ -287,10 +287,29 @@ describe('CheckinJanelinhaComponent — conferência periódica', () => {
     });
 });
 
-describe('CheckinJanelinhaComponent — encerrar', () => {
-    it('o check-in resolvido (suspenso pela tela) fecha o diálogo e confere a situação para o próximo horário', async () => {
+describe('CheckinJanelinhaComponent — a situação compartilhada (task 336)', () => {
+    it('ao abrir o diálogo, a tela embutida usa a situação da janelinha: uma consulta só', async () => {
         const montado = await montarJanelinha();
-        await responderPaginaEmbutida(montado, situacao({ suspenso: true }));
+        await montado.atualizar();
+
+        expect(dialogo(montado)).not.toBeNull();
+        expect(texto(montado)).toContain('Hora do check-in em Tela de login.');
+        montado.http.expectNone(URL_SITUACAO);
+    });
+});
+
+/** Com o diálogo aberto, a conferência de 30 s da tela embutida traz `resposta`: é assim que o check-in se resolve pela tela. */
+async function conferirPelaTela(montado: Montado, resposta: CheckinSituacaoConsultadaDto): Promise<void> {
+    vi.advanceTimersByTime(30_000);
+    responderSucesso(esperarRequisicao(montado.http, 'GET', '/checkin/situacao'), resposta);
+    await montado.atualizar();
+}
+
+describe('CheckinJanelinhaComponent — encerrar', () => {
+    it('o check-in resolvido (suspenso pela tela) fecha o diálogo sem consultar de novo: a tela entrega a última situação (task 336)', async () => {
+        const montado = await montarJanelinha();
+        await montado.atualizar();
+        await conferirPelaTela(montado, situacao({ suspenso: true, disparado: false }));
         expect(dialogo(montado)).not.toBeNull();
         expect(texto(montado)).toContain('Check-ins suspensos');
 
@@ -298,22 +317,39 @@ describe('CheckinJanelinhaComponent — encerrar', () => {
         await montado.atualizar();
 
         expect(dialogo(montado)).toBeNull();
-        // O diálogo fechou e a janelinha pergunta de novo ao backend; a situação ainda diz "disparado", mas está suspensa: segue fechada.
+        montado.http.expectNone(URL_SITUACAO);
+    });
+
+    it('a tela que encerra sem uma situação que desfaça o disparo faz a janelinha conferir, como antes', async () => {
+        const montado = await montarJanelinha();
+        await montado.atualizar();
+        // O backend ainda diz "disparado", mas suspenso: a tela mostra a suspensão e a situação que ela entrega não serve para agendar.
+        await conferirPelaTela(montado, situacao({ suspenso: true }));
+        botao(montado, 'Fechar')!.click();
+        await montado.atualizar();
+
+        expect(dialogo(montado)).toBeNull();
         responderSucesso(esperarRequisicao(montado.http, 'GET', '/checkin/situacao'), situacao({ suspenso: true }));
         await montado.atualizar();
         expect(dialogo(montado)).toBeNull();
     });
 
-    it('depois de encerrar, o próximo disparo do backend reabre o diálogo', async () => {
+    it('depois de encerrar, o horário que a tela entregou é agendado e o próximo disparo reabre o diálogo', async () => {
         const montado = await montarJanelinha();
-        await responderPaginaEmbutida(montado, situacao({ suspenso: true }));
-        botao(montado, 'Fechar')!.click();
         await montado.atualizar();
+        // A execução mudou (pausou e começou outra): a tela dá o check-in por registrado e some sozinha em 2,5 s, entregando o horário novo.
+        const proximo = new Date(Date.now() + 60_000);
+        await conferirPelaTela(montado, situacao({ execucaoId: 6, disparado: false, proximoCheckinData: proximo }));
+        vi.advanceTimersByTime(2_500);
+        await montado.atualizar();
+        expect(dialogo(montado)).toBeNull();
+        montado.http.expectNone(URL_SITUACAO);
+
+        vi.advanceTimersByTime(60_500);
         responderSucesso(esperarRequisicao(montado.http, 'GET', '/checkin/situacao'), situacao({ disparado: true, execucaoId: 7 }));
         await montado.atualizar();
 
         expect(dialogo(montado)).not.toBeNull();
-        await responderPaginaEmbutida(montado, situacao({ execucaoId: 7 }));
         expect(texto(montado)).toContain('Hora do check-in em Tela de login.');
     });
 });

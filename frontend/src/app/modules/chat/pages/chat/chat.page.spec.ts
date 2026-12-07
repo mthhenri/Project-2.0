@@ -1326,11 +1326,12 @@ describe('ChatPage: minhas demandas', () => {
 
         Array.from(montado.elemento.querySelectorAll<HTMLButtonElement>('app-chat-demanda-leitura button')).find((botao) => botao.textContent?.includes('Demandas'))!.click();
         await montado.atualizar();
-        responderSucesso(esperarRequisicao(montado.http, 'GET', '/demanda/executadas'), [RESUMO_DA_DEMANDA]);
-        await montado.atualizar();
 
         expect(montado.elemento.querySelector('app-chat-demanda-leitura')).toBeNull();
         expect(montado.elemento.querySelector('app-chat-minhas-demandas')).not.toBeNull();
+        // A lista guardada volta sem outra leitura (task 451).
+        montado.http.expectNone((requisicao) => requisicao.url.includes('/demanda/executadas'));
+        expect(montado.elemento.querySelector('app-chat-minhas-demandas')!.textContent).toContain(RESUMO_DA_DEMANDA.nome);
     });
 
     it('com execução rodando a demanda dela abre sozinha, e voltar à lista não a reabre', async () => {
@@ -1343,11 +1344,46 @@ describe('ChatPage: minhas demandas', () => {
 
         montado.componente.voltarParaALista();
         await montado.atualizar();
-        responderSucesso(esperarRequisicao(montado.http, 'GET', '/demanda/executadas'), [{ ...RESUMO_DA_DEMANDA, executando: true }]);
-        await montado.atualizar();
+        montado.http.expectNone((requisicao) => requisicao.url.includes('/demanda/executadas'));
 
         expect(montado.elemento.querySelector('app-chat-minhas-demandas')).not.toBeNull();
         expect(montado.elemento.querySelector('app-chat-demanda-leitura')).toBeNull();
+    });
+
+    const propostaResolvida = (status: StatusPropostaIaEnum) =>
+        ({ id: 5, usuarioId: 1, tipo: TipoPropostaIaEnum.INICIAR_EXECUCAO, status, dados: {}, resultado: null, resolucaoData: null, createdDate: '2026-10-19T12:00:00.000Z' }) as never;
+
+    it('proposta confirmada relê a lista guardada e a demanda aberta, sem voltar à aba inicial; recusada não relê (task 451)', async () => {
+        const montado = await montarChat({ demandas: [RESUMO_DA_DEMANDA] });
+        await abrirDemandaNaLateral(montado);
+
+        montado.componente.aoResolverProposta(propostaResolvida(StatusPropostaIaEnum.EXPIRADA));
+        montado.http.expectNone((requisicao) => requisicao.url.includes('/demanda/'));
+
+        montado.componente.aoResolverProposta(propostaResolvida(StatusPropostaIaEnum.CONFIRMADA));
+        responderSucesso(esperarRequisicao(montado.http, 'GET', '/demanda/executadas'), [{ ...RESUMO_DA_DEMANDA, executando: true }]);
+        responderSucesso(esperarRequisicao(montado.http, 'GET', '/demanda/9'), { ...DEMANDA_ABERTA, nome: 'Cadastro de usuário (alterada)' });
+        responderSucesso(esperarRequisicao(montado.http, 'GET', '/atividade'), { itens: [], totalItens: 0, paginaAtual: 1, itensPorPagina: 100, totalPaginas: 1 });
+        await montado.atualizar();
+        expect(montado.elemento.querySelector('app-chat-demanda-leitura')!.textContent).toContain('Cadastro de usuário (alterada)');
+
+        // A lista, já relida, volta marcada como em execução sem pedir de novo.
+        montado.componente.voltarParaALista();
+        await montado.atualizar();
+        montado.http.expectNone((requisicao) => requisicao.url.includes('/demanda/executadas'));
+        expect(montado.elemento.querySelector('.minhas-demandas__item')!.className).toContain('minhas-demandas__item--rodando');
+    });
+
+    it('a resposta da IA com proposta relê a lista no fim (pode ter sido feita na hora, "Faz e avisa"); sem proposta, não (task 451)', async () => {
+        const montado = await montarChat({ demandas: [RESUMO_DA_DEMANDA] });
+        const fluxo = controlarFluxo(enviarMensagemEspiao, 1);
+        await enviarPeloTeclado(montado, 'Inicia a atividade');
+        fluxo.emitir({ tipo: 'proposta', propostaId: 31 });
+        fluxo.emitir({ tipo: 'fim', mensagem: DA_IA('Iniciei.', { id: 'm-iniciei', propostaIds: [31] }) as never });
+        fluxo.terminar();
+        await montado.atualizar();
+        expect(montado.http.match((requisicao) => requisicao.url.includes('/demanda/executadas'))).toHaveLength(1);
+        responderPendentes(montado);
     });
 
     it('Planejar com a IA leva ao modo planejamento e a lista de demandas some', async () => {

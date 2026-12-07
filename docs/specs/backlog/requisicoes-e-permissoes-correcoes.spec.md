@@ -69,7 +69,7 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | **333** | Média | frontend/checkin | Check-in aberto: conferir a situação por evento, não a cada 3 s | A-010 | decidida e feita |
 | **334** | Média | backend/checkin | Backend: `GET /checkin/situacao` não lista todas as execuções da atividade | A-011 | decidida e feita |
 | **335** | Alta | frontend/atividade | Execuções de uma atividade: detalhe e diálogo de encerrar mostram as últimas, não as mais antigas | A-012, A-013, A-014, A-015 | decidida e feita |
-| **336** | Baixa | frontend/checkin | Check-in: a situação mora num sinal só do serviço | A-016, A-017 | — |
+| **336** | Baixa | frontend/checkin | Check-in: a situação mora num sinal só do serviço | A-016, A-017 | feita |
 | **337** | Baixa | frontend/casca | Login: não pedir `GET /usuario/:id` do usuário que o login acabou de devolver | A-018 | — |
 | **338** | Baixa | frontend/casca | `GET /desktop/versao` só quando o menu do perfil é aberto | A-019, A-020, A-021 | — |
 | **339** | Baixa | frontend/casca | Encerrar execução: não reler `GET /execucao/ativa` quando a resposta já diz o resultado | A-022 | — |
@@ -108,11 +108,11 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | **362** | Média | backend/mensagem-direta | Grupo "privado": o que acontece quando o último gestor sai | A-055 | decidida e feita |
 | **363** | Média | backend/mensagem-direta e chat (plano) | IA chamada em conversa compartilhada: resposta com dado que nem todo leitor pode ver | A-056, A-057, A-058 | decidida e feita |
 | **364** | Baixa | backend/mensagem-direta | Testes de permissão por tipo de usuário em grupos, canais e supervisão | A-059, A-060 | — |
-| **365** | Baixa | backend/mensagem-direta e proposta-ia | Proposta nascida do resumo do grupo: confirmar e desfazer por um caminho só | A-061 | — |
+| **365** | Baixa | backend/mensagem-direta e proposta-ia | Proposta nascida do resumo do grupo: confirmar e desfazer por um caminho só | A-061 | feita |
 | **366** | Informativo | backend/mensagem-direta | Grupo livre: escrever (ou mudar) quem adiciona, quem remove e quem lê o histórico | A-062 | pendente |
 | **367** | Alta | backend/atividade | IA: propor criar e mover atividade conferem o acesso à demanda antes de ler | A-063, A-064, A-065 | — |
 | **368** | Média | backend/proposta-ia | Proposta da IA: ajuste que falha não deixa os dados do cliente gravados | A-066 | feita |
-| **369** | Baixa | backend/plano | Proposta de trecho do plano: recusar exige poder editar a aba | A-067 | — |
+| **369** | Baixa | backend/plano | Proposta de trecho do plano: recusar exige poder editar a aba | A-067 | feita |
 | **370** | Média | backend/assistente | `POST /assistente/auxiliar-descricao`: identificar quem usa, limitar o tamanho e registrar o custo | A-068 | decidida e feita |
 | **371** | Baixa | backend/demanda | Desfazer a criação de demanda pela proposta: exceção escrita ou mesma permissão da exclusão | A-069, A-070 | pendente |
 | **372** | Baixa | backend/demanda | IA: `consultar_demanda` e `consultar_grafo_do_projeto` para o desenvolvedor | A-071 | pendente |
@@ -131,7 +131,7 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | **380** | Baixa | backend/atividade | Mover atividade de demanda: onde existe e entre quais projetos | A-079 | pendente |
 | **381** | Média | backend/demanda | Demanda: a API não aceita gestor, administrador nem usuário inativo como membro | A-080 | — |
 | **382** | Média | backend/demanda | `PUT /demanda/:id`: mover para pai não estrutural é recusado na service | A-081 | feita |
-| **383** | Baixa | backend/demanda | Demanda: o pai informado é lido com o acesso do usuário | A-082 | — |
+| **383** | Baixa | backend/demanda | Demanda: o pai informado é lido com o acesso do usuário | A-082 | feita |
 | **384** | Baixa | backend/demanda | `GET /demanda` para o desenvolvedor: demandas do projeto acessível ou só as dele? | A-083 | decidida e feita |
 | **385** | Baixa | backend/demanda | Demanda: a trava do "último membro" e a demanda que nasce sem membro | A-084 | pendente |
 | **386** | Baixa | backend/demanda | Conexão de demandas de projetos diferentes: permitir ou recusar | A-085 | pendente |
@@ -148,7 +148,7 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | **392** | Média | backend/mensagem-direta | Supervisão: a conversa do auxiliar é supervisionável? | A-091 | decidida e feita |
 | **393** | Baixa | backend/mensagem-direta | Supervisão: conversas antigas de quem deixou de ser gestor | A-092 | pendente |
 | **394** | Baixa | backend/mensagem-direta | Referência `#` no chat: demanda e atividade com a mesma regra de acesso | A-093 | — |
-| **395** | Baixa | backend/mensagem-direta | Proposta do `@IA` numa conversa: quem tem visão total não vê proposta de tipos pessoais | A-094 | — |
+| **395** | Baixa | backend/mensagem-direta | Proposta do `@PIA` numa conversa: quem tem visão total não vê proposta de tipos pessoais | A-094 | feita |
 | **396** | Média | backend/plano | Plano solo de projeto: o criador que perdeu o acesso ao projeto perde o plano | A-095 | decidida e feita |
 | **397** | Média | backend/plano | Plano: marcar "solo" não tira gestor e administrador de arquivar e excluir | A-096 | decidida e feita |
 | **398** | Média | backend/plano e chat | IA no plano: as ferramentas só agem no plano da conversa aberta | A-097 | feita |
@@ -229,7 +229,7 @@ Corrigir, um a um, os pontos que a revisão confirmou: requisições inúteis ou
 | **448** | Média | frontend/chat | Proposta: o "Desfazer" do toast usa a resposta e avisa a página | A-161 | feita |
 | **449** | Média | frontend/chat | Chat: a demanda aberta ao lado carrega as atividades em paralelo e sem teto de 100 | A-162 | feita |
 | **450** | Baixa | frontend/chat (plano) | Chat: a lista de planos é carregada uma vez, quando alguém precisa dela | A-163, A-164 | — |
-| **451** | Baixa | frontend/chat | Chat: "Minhas demandas" e a demanda aberta atualizam depois de uma proposta, não a cada volta à lista | A-165, A-166 | — |
+| **451** | Baixa | frontend/chat | Chat: "Minhas demandas" e a demanda aberta atualizam depois de uma proposta, não a cada volta à lista | A-165, A-166 | feita |
 | **452** | Baixa | frontend/chat (plano) | Plano: "Ligar a uma demanda" não pede a lista no clique que fecha | A-167 | — |
 | **453** | Baixa | frontend/chat | Chat: bom-dia e retomada respondem na conversa do dia, mesmo depois de uma mensagem em Planejamento | A-168 | feita |
 

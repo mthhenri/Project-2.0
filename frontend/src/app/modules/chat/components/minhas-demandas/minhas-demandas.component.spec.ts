@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TipoDemandaStatusEnum, TipoUsuarioEnum } from '@project20/shared';
 import { esperarRequisicao, responderErro, responderSucesso } from '../../../../../testes/http-teste';
 import { montarComponente } from '../../../../../testes/montar-componente';
+import { MinhasDemandasEstadoService } from '../../services/minhas-demandas-estado.service';
 import { MinhasDemandasComponent } from './minhas-demandas.component';
 
 // "Minhas demandas" (task 245): a lista das últimas demandas executadas, com os estados vazio, carregando, cheio e erro, e a abertura
@@ -16,7 +17,8 @@ function demanda(id: number, sobrescrita: Record<string, unknown> = {}) {
 }
 
 async function montar() {
-    return montarComponente(MinhasDemandasComponent, { usuario: TipoUsuarioEnum.DESENVOLVEDOR });
+    // O estado da lista é fornecido pela página do chat (task 451); aqui, pelo teste.
+    return montarComponente(MinhasDemandasComponent, { usuario: TipoUsuarioEnum.DESENVOLVEDOR, provedores: [MinhasDemandasEstadoService] });
 }
 
 describe('MinhasDemandasComponent', () => {
@@ -174,11 +176,27 @@ describe('MinhasDemandasComponent', () => {
         });
 
         it('quem não é membro da demanda (gestor, ou auxiliar que só executou) não tem Sair da demanda', async () => {
-            const montado = await montarComponente(MinhasDemandasComponent, { usuario: TipoUsuarioEnum.AUXILIAR });
+            const montado = await montarComponente(MinhasDemandasComponent, { usuario: TipoUsuarioEnum.AUXILIAR, provedores: [MinhasDemandasEstadoService] });
             responderSucesso(esperarRequisicao(montado.http, 'GET', '/demanda/executadas'), [demanda(1, { souMembro: false })]);
             await montado.atualizar();
             montado.elemento.querySelector('li')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
             expect(opcoes(montado).map((item) => item.label).filter(Boolean)).toEqual(['Alterar status']);
         });
+    });
+});
+
+describe('MinhasDemandasComponent: a lista guardada fora do componente (task 451)', () => {
+    it('remontar o componente com a lista já lida não pede de novo e não reavisa a execução rodando', async () => {
+        const primeiro = await montar();
+        const estado = primeiro.fixture.debugElement.injector.get(MinhasDemandasEstadoService);
+        responderSucesso(esperarRequisicao(primeiro.http, 'GET', '/demanda/executadas'), [demanda(1, { executando: true })]);
+        await primeiro.atualizar();
+        expect(estado.itens()).toHaveLength(1);
+
+        // O mesmo estado (o da página) com um componente novo: é o que acontece ao voltar de uma demanda aberta.
+        let avisos = 0;
+        estado.carregarSeNecessario(() => avisos++);
+        primeiro.http.expectNone((requisicao) => requisicao.url.includes('/demanda/executadas'));
+        expect(avisos).toBe(0);
     });
 });

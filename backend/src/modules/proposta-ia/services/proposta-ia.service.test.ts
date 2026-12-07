@@ -9,6 +9,7 @@ import { ResourceNotFoundException } from '../../../core/exceptions/resource-not
 import { UnauthorizedAccessException } from '../../../core/exceptions/unauthorized-access.exception';
 import { ExecutorPropostaIa, ExecutorPropostaIaRegistro } from '../domain/executor-proposta-ia';
 import { PropostaObsoletaException } from '../domain/proposta-obsoleta.exception';
+import { RotaPropriaPropostaIaRegistro } from '../domain/rota-propria-proposta-ia';
 import { PropostaIaRepository, PropostaIaTransicao } from '../repositories/proposta-ia.repository';
 import { PropostaIaService } from './proposta-ia.service';
 
@@ -16,6 +17,7 @@ const DONO = { sub: 1, login: 'dono', tipo: TipoUsuarioEnum.DESENVOLVEDOR } as n
 const OUTRO = { sub: 2, login: 'outro', tipo: TipoUsuarioEnum.DESENVOLVEDOR } as never;
 const ADMINISTRADOR = { sub: 3, login: 'admin', tipo: TipoUsuarioEnum.ADMINISTRADOR } as never;
 const TIPO = TipoPropostaIaEnum.CRIAR_ATIVIDADE;
+const MENSAGEM_DO_RESUMO = 'Esta proposta grava um resumo do chat: resolva-a pelo cartão do resumo, no chat';
 
 /** `HttpException.message` não traz o texto da resposta; o texto do usuário está em `getResponse().mensagem`. */
 const mensagemDe = (erro: unknown): string => ((erro as BusinessException).getResponse() as { mensagem: string }).mensagem;
@@ -63,7 +65,7 @@ function criarRepositorio() {
     return { repositorio, propostas };
 }
 
-function criarExecutor(opcoes: { falharAoExecutar?: boolean | 'obsoleta' | 'acesso'; falharAoDesfazer?: boolean; atraso?: boolean; obsoleta?: boolean | 'falha'; podeResolver?: boolean; podeVer?: boolean | 'falha'; tipo?: TipoPropostaIaEnum } = {}) {
+function criarExecutor(opcoes: { falharAoExecutar?: boolean | 'obsoleta' | 'acesso'; falharAoDesfazer?: boolean; atraso?: boolean; obsoleta?: boolean | 'falha'; podeResolver?: boolean; podeVer?: boolean | 'falha'; podeAcompanhar?: boolean; tipo?: TipoPropostaIaEnum } = {}) {
     const chamadas = { executar: [] as Record<string, unknown>[], desfazer: 0 };
     const executor: ExecutorPropostaIa = {
         tipo: opcoes.tipo ?? TIPO,
@@ -87,6 +89,7 @@ function criarExecutor(opcoes: { falharAoExecutar?: boolean | 'obsoleta' | 'aces
             if (opcoes.falharAoDesfazer) throw new BusinessException('A atividade já foi alterada');
         },
         ...(opcoes.podeResolver !== undefined ? { podeResolver: async () => opcoes.podeResolver as boolean } : {}),
+        ...(opcoes.podeAcompanhar !== undefined ? { podeAcompanhar: async () => opcoes.podeAcompanhar as boolean } : {}),
         ...(opcoes.podeVer !== undefined
             ? { podeVer: async () => { if (opcoes.podeVer === 'falha') throw new Error('sem acesso ao banco'); return opcoes.podeVer as boolean; } }
             : {}),
@@ -106,12 +109,16 @@ function criarConfiguracao(niveis: Record<string, string> = {}, indisponivel = f
 
 function criarServico(opcoesExecutor: Parameters<typeof criarExecutor>[0] = {}, registrarExecutor = true, configuracao = criarConfiguracao()) {
     const { repositorio, propostas } = criarRepositorio();
+    /** Ids que uma rota própria guarda (no sistema, `grupo_resumo.proposta_ia_id`: a proposta de gravar o resumo do chat em grupo). */
+    const vinculadasAoResumo = new Set<number>();
+    const rotasProprias = new RotaPropriaPropostaIaRegistro();
+    rotasProprias.registrar({ mensagem: MENSAGEM_DO_RESUMO, validarPropostaDaRota: async (dados) => vinculadasAoResumo.has(dados.id) });
     const registro = new ExecutorPropostaIaRegistro();
     const { executor, chamadas } = criarExecutor(opcoesExecutor);
     if (registrarExecutor) registro.registrar(executor);
     const configService = { obter: () => ({ aplicacao: { fusoHorario: 'America/Sao_Paulo' } }) } as unknown as ConfigService;
-    const servico = new PropostaIaService(repositorio as unknown as PropostaIaRepository, registro, configService, configuracao);
-    return { servico, propostas, chamadas };
+    const servico = new PropostaIaService(repositorio as unknown as PropostaIaRepository, registro, configService, configuracao, rotasProprias);
+    return { servico, propostas, chamadas, vinculadasAoResumo };
 }
 
 const DADOS = { nome: 'Corrigir login' };
@@ -308,7 +315,7 @@ function criarServicoDeGrupo() {
     registro.registrar(atividade);
     registro.registrar(demanda);
     const configService = { obter: () => ({ aplicacao: { fusoHorario: 'America/Sao_Paulo' } }) } as unknown as ConfigService;
-    const servico = new PropostaIaService(repositorio as unknown as PropostaIaRepository, registro, configService, criarConfiguracao());
+    const servico = new PropostaIaService(repositorio as unknown as PropostaIaRepository, registro, configService, criarConfiguracao(), new RotaPropriaPropostaIaRegistro());
     const criarAtividade = (nome: string, extras: Record<string, unknown> = {}, usuarioId = 1) =>
         servico.criar({ usuarioId, tipo: TipoPropostaIaEnum.CRIAR_ATIVIDADE, dados: { nome, ...extras } });
     const criarDemanda = (nome: string, extras: Record<string, unknown> = {}) =>
@@ -552,6 +559,29 @@ test('quando o executor deixa, outra pessoa também lê, confirma, recusa e desf
     assert.equal(propostas[1].status, StatusPropostaIaEnum.EXPIRADA);
 });
 
+test('quem só acompanha (lê) a proposta de outra pessoa não a recusa, confirma, ajusta nem desfaz: ela segue pendente (task 369)', async () => {
+    const { servico, propostas, chamadas } = criarServico({ podeResolver: false, podeAcompanhar: true });
+    const criada = await servico.criar({ usuarioId: 1, tipo: TIPO, dados: DADOS });
+
+    assert.equal((await servico.recuperarPorId(criada.id, OUTRO)).dados!.id, criada.id, 'o cartão continua legível');
+    await assert.rejects(() => servico.recusar(criada.id, OUTRO), UnauthorizedAccessException);
+    await assert.rejects(() => servico.confirmar(criada.id, OUTRO), UnauthorizedAccessException);
+    await assert.rejects(() => servico.ajustar(criada.id, { dados: DADOS }, OUTRO), UnauthorizedAccessException);
+    await assert.rejects(() => servico.recusarGrupo({ propostaIds: [criada.id] }, OUTRO), UnauthorizedAccessException);
+    assert.equal(propostas[0].status, StatusPropostaIaEnum.PENDENTE);
+    assert.equal(chamadas.executar.length, 0);
+
+    // O dono resolve como sempre.
+    await servico.recusar(criada.id, DONO);
+    assert.equal(propostas[0].status, StatusPropostaIaEnum.EXPIRADA);
+});
+
+test('sem `podeAcompanhar` (ou com ele recusando), ler a proposta de outra pessoa segue a regra de resolver (task 369)', async () => {
+    const { servico } = criarServico({ podeResolver: false, podeAcompanhar: false });
+    const criada = await servico.criar({ usuarioId: 1, tipo: TIPO, dados: DADOS });
+    await assert.rejects(() => servico.recuperarPorId(criada.id, OUTRO), UnauthorizedAccessException);
+});
+
 test('sem o `podeResolver` do executor (ou com ele recusando), a proposta de outra pessoa segue vedada (task 234)', async () => {
     const sem = criarServico();
     const criadaSem = await sem.servico.criar({ usuarioId: 1, tipo: TIPO, dados: DADOS });
@@ -562,7 +592,7 @@ test('sem o `podeResolver` do executor (ou com ele recusando), a proposta de out
     await assert.rejects(() => recusando.servico.recuperarPorId(criadaRecusando.id, OUTRO), UnauthorizedAccessException);
 });
 
-// --- proposta do @IA para quem participa da conversa (task 315) ------------------
+// --- proposta do @PIA para quem participa da conversa (task 315) ------------------
 
 test('recuperarParaParticipante: o dono vê e resolve; a outra pessoa vê o que o executor deixa, sem resolver', async () => {
     const { servico } = criarServico({ podeVer: true });
@@ -588,6 +618,44 @@ test('recuperarParaParticipante: quem tem visibilidade total vê mesmo sem podeV
     const vista = await servico.recuperarParaParticipante({ id: proposta.id, chamadaPorUsuarioId: 1 }, ADMINISTRADOR);
     assert.equal(vista.acessivel, true);
     assert.equal(vista.podeResolver, false);
+});
+
+test('recuperarParaParticipante: a visão total não abre proposta sem alvo de trabalho (anotação, ponto, check-in); aí vale só o podeVer (task 395)', async () => {
+    const pessoais = [
+        TipoPropostaIaEnum.ANOTAR_PAD,
+        TipoPropostaIaEnum.JUSTIFICAR_PONTO,
+        TipoPropostaIaEnum.ALTERAR_TRECHO_PLANO,
+        TipoPropostaIaEnum.SUSPENDER_CHECKIN,
+        TipoPropostaIaEnum.CRIAR_PROJETO,
+    ];
+    const comVisaoTotal = [TipoUsuarioEnum.ADMINISTRADOR, TipoUsuarioEnum.GESTOR, TipoUsuarioEnum.AUXILIAR];
+    for (const tipoDaProposta of pessoais) {
+        for (const tipoDoUsuario of comVisaoTotal) {
+            const { servico, propostas } = criarServico({ podeVer: false });
+            const proposta = await servico.criar({ usuarioId: 1, tipo: TIPO, dados: { nome: 'Revisar' } });
+            propostas[0].tipo = tipoDaProposta;
+            const participante = { sub: 3, login: 'participante', tipo: tipoDoUsuario } as never;
+            assert.deepEqual(
+                await servico.recuperarParaParticipante({ id: proposta.id, chamadaPorUsuarioId: 1 }, participante),
+                { propostaId: proposta.id, acessivel: false, podeResolver: false, proposta: null },
+                `${tipoDaProposta} / ${tipoDoUsuario}`,
+            );
+            const doDono = await servico.recuperarParaParticipante({ id: proposta.id, chamadaPorUsuarioId: 1 }, DONO);
+            assert.equal(doDono.acessivel, true);
+            assert.equal(doDono.podeResolver, true);
+        }
+    }
+});
+
+test('recuperarParaParticipante: num tipo sem alvo de trabalho, quem tem visão total vê só pelo podeVer do executor (task 395)', async () => {
+    const gestor = { sub: 3, login: 'gestor', tipo: TipoUsuarioEnum.GESTOR } as never;
+    for (const podeVer of [true, false]) {
+        const { servico } = criarServico({ tipo: TipoPropostaIaEnum.ANOTAR_PAD, podeVer });
+        const proposta = await servico.criar({ usuarioId: 1, tipo: TipoPropostaIaEnum.ANOTAR_PAD, dados: { nome: 'Anotar' } });
+        const vista = await servico.recuperarParaParticipante({ id: proposta.id, chamadaPorUsuarioId: 1 }, gestor);
+        assert.equal(vista.acessivel, podeVer, `podeVer ${podeVer}`);
+        assert.equal(vista.podeResolver, false);
+    }
 });
 
 test('recuperarParaParticipante: 404 quando a proposta não é de quem chamou a IA ou não existe', async () => {
@@ -674,4 +742,37 @@ test('uma proposta que já não está pendente (ajuste em andamento) não é rei
 
     assert.equal(chamadas.executar.length, 1);
     assert.equal(propostas[0].status, StatusPropostaIaEnum.AJUSTADA);
+});
+
+test('a proposta de gravar o resumo do chat não se resolve pela rota geral: só pela do resumo (task 365)', async () => {
+    const { servico, propostas, chamadas, vinculadasAoResumo } = criarServico();
+    const criada = await servico.criar({ usuarioId: 1, tipo: TIPO, dados: DADOS });
+    vinculadasAoResumo.add(criada.id);
+    const peloResumo = (erro: unknown) => erro instanceof BusinessException && /cartão do resumo/.test(mensagemDe(erro));
+
+    await assert.rejects(servico.confirmar(criada.id, DONO), peloResumo);
+    await assert.rejects(servico.ajustar(criada.id, { dados: DADOS }, DONO), peloResumo);
+    const grupo = await servico.confirmarGrupo({ propostaIds: [criada.id] }, DONO);
+    assert.equal(grupo.dados!.itens[0].situacao, PropostaIaGrupoSituacaoEnum.FALHOU);
+    assert.equal(chamadas.executar.length, 0, 'nada foi gravado');
+    assert.equal(propostas[0].status, StatusPropostaIaEnum.PENDENTE);
+
+    // A rota do resumo confirma; desfazer pela rota geral também é recusado (o resumo ficaria marcado como gravado).
+    const confirmada = await servico.confirmarDoResumo(criada.id, DONO);
+    assert.equal(confirmada.dados!.status, StatusPropostaIaEnum.CONFIRMADA);
+    assert.equal(chamadas.executar.length, 1);
+    await assert.rejects(servico.desfazer(criada.id, DONO), peloResumo);
+    const desfazerGrupo = await servico.desfazerGrupo({ propostaIds: [criada.id] }, DONO);
+    assert.equal(desfazerGrupo.dados!.itens[0].situacao, PropostaIaGrupoSituacaoEnum.FALHOU);
+    assert.equal(chamadas.desfazer, 0);
+    assert.equal(propostas[0].status, StatusPropostaIaEnum.CONFIRMADA);
+});
+
+test('recusar a proposta do resumo pela rota geral continua livre: não grava nada (task 365)', async () => {
+    const { servico, propostas, chamadas, vinculadasAoResumo } = criarServico();
+    const criada = await servico.criar({ usuarioId: 1, tipo: TIPO, dados: DADOS });
+    vinculadasAoResumo.add(criada.id);
+    await servico.recusar(criada.id, DONO);
+    assert.equal(propostas[0].status, StatusPropostaIaEnum.EXPIRADA);
+    assert.equal(chamadas.executar.length, 0);
 });
