@@ -196,3 +196,10 @@
 - **Por quê:** a decidir na conversa. O download já tem caminho próprio nas specs 463 e 464 (baixar dentro do app); para os links externos, opções levantadas: bloquear e avisar, abrir numa janela do próprio desktop ou copiar o link.
 - **Custo aparente:** só o desktop (nova versão do executável); nenhuma mudança no front ou no backend para os links.
 
+### I-057 — Instalar e subir o sistema sem internet · infra
+
+- **Ideia:** o sistema roda numa rede sem internet; a IA é exceção (continua dependendo dos provedores). O que precisa de internet hoje é instalar e subir: `npm run prod:up` reconstrói as imagens, baixando as imagens base (Node, Nginx, PostgreSQL, Elasticsearch) e rodando `npm ci` no build (`infra/producao/Dockerfile.api`).
+- **Origem:** o autor, em 2026-12-07 ("fazer esse projeto rodar sem uma unidade de internet"); pediu anotar.
+- **Por quê:** levar o sistema para um ambiente fechado. Já resolvidos na conversa: o front não usa CDN nem fonte externa; o Desktop roda local e o certificado será feito lá dentro; o executável do Desktop é gerado aqui, com internet; o relógio vem da máquina que hospeda os containers.
+- **Custo aparente:** proposta levantada: gerar as imagens aqui, exportar com `docker save`, carregar lá com `docker load` e subir com um comando que não reconstrói; roteiro no `infra/producao/README.md`. Só infra e scripts, sem código de negócio.
+
